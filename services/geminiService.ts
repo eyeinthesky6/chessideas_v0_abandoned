@@ -1,18 +1,29 @@
 import { GoogleGenAI } from "@google/genai";
 import { Drill, CoachResponse } from '../types';
 
-const apiKey = process.env.API_KEY || '';
-const ai = new GoogleGenAI({ apiKey });
+let ai: GoogleGenAI | null = null;
+
+const getAI = () => {
+  if (!ai) {
+    const apiKey = process.env.API_KEY || '';
+    if (!apiKey) {
+      throw new Error("API Key missing");
+    }
+    ai = new GoogleGenAI({ apiKey });
+  }
+  return ai;
+};
 
 export const generateCoachResponse = async (
-  drill: Drill,
-  userMoveSan: string,
-  isCorrect: boolean,
-  fen: string
-): Promise<CoachResponse> => {
-  if (!apiKey) {
-    throw new Error("API Key missing");
-  }
+   drill: Drill,
+   userMoveSan: string,
+   isCorrect: boolean,
+   fen: string
+ ): Promise<CoachResponse> => {
+   const apiKey = process.env.API_KEY || '';
+   if (!apiKey) {
+     throw new Error("API Key missing");
+   }
 
   const model = "gemini-3-flash-preview";
 
