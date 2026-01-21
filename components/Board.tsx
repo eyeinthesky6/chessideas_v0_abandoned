@@ -1,22 +1,21 @@
 import React from 'react';
-import { Chessboard } from 'react-chessboard';
+import { Chessboard, PieceDropHandlerArgs, ChessboardOptions } from 'react-chessboard';
 
 interface BoardProps {
   fen: string;
-  onPieceDrop: (source: string, target: string) => boolean;
+  onPieceDrop: (args: PieceDropHandlerArgs) => boolean;
   visualState?: 'neutral' | 'correct' | 'incorrect';
   isInteractive?: boolean;
   orientation?: 'white' | 'black';
 }
 
-const Board: React.FC<BoardProps> = ({ 
-  fen, 
-  onPieceDrop, 
-  visualState = 'neutral', 
+const Board: React.FC<BoardProps> = ({
+  fen,
+  onPieceDrop,
+  visualState = 'neutral',
   isInteractive = true,
   orientation = 'white'
 }) => {
-
   const getBorderColor = () => {
     switch (visualState) {
       case 'correct': return 'border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.5)]';
@@ -25,22 +24,23 @@ const Board: React.FC<BoardProps> = ({
     }
   };
 
-  // Safe FEN fallback
-  const safePosition = (fen && fen.trim() !== '') ? fen : 'start';
+  const safePosition = (fen && fen.trim() !== '') ? fen : 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+  const chessboardOptions: ChessboardOptions = {
+    position: safePosition,
+    onPieceDrop: isInteractive ? onPieceDrop : undefined,
+    boardOrientation: orientation as 'white' | 'black',
+    darkSquareStyle: { backgroundColor: '#334155' },
+    lightSquareStyle: { backgroundColor: '#94a3b8' },
+    animationDurationInMs: 200,
+    allowDragging: isInteractive,
+    id: 'chess-board'
+  };
 
   return (
     <div className={`w-full max-w-[500px] aspect-square shadow-2xl rounded-lg overflow-hidden border-4 transition-all duration-300 relative ${getBorderColor()}`}>
-      <Chessboard 
-        id="DrillBoard"
-        position={safePosition} 
-        onPieceDrop={onPieceDrop}
-        boardOrientation={orientation}
-        customDarkSquareStyle={{ backgroundColor: '#334155' }}
-        customLightSquareStyle={{ backgroundColor: '#94a3b8' }}
-        arePiecesDraggable={isInteractive}
-        animationDuration={200}
-      />
-      
+      <Chessboard options={chessboardOptions} />
+
       {/* Overlay for incorrect state - MUST NOT BLOCK CLICKS when hidden */}
       {visualState === 'incorrect' && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">

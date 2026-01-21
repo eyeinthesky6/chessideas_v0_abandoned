@@ -4,6 +4,7 @@ import { Drill, CoachResponse, DrillOutcome, DrillSchedule, ChessGame } from '..
 import Board from './Board';
 import { generateCoachResponse } from '../services/geminiService';
 import { learningLoop } from '../services/learningLoop';
+import { PieceDropHandlerArgs } from 'react-chessboard';
 
 interface DrillPlayerProps {
   drill: Drill;
@@ -16,8 +17,8 @@ interface DrillPlayerProps {
 }
 
 export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplete, onNext }) => {
-  // Use Lazy Initialization for state to ensure we start with the Drill's FEN immediately
-  // This prevents the "flash of start position" or stuck start position.
+  // Use Lazy Initialization for state to ensure we start with Drill's FEN immediately
+  // This prevents "flash of start position" or stuck start position.
   const [chessInstance, setChessInstance] = useState<Chess | null>(() => {
     try {
         return new Chess(drill.fen);
@@ -26,7 +27,7 @@ export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplet
         return null; // Return null to indicate failure (handled in useEffect/Render)
     }
   });
-  
+
   const [fen, setFen] = useState<string>(() => {
       try { return new Chess(drill.fen).fen(); } catch { return 'start'; }
   });
@@ -42,14 +43,14 @@ export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplet
   const [coachError, setCoachError] = useState<string | null>(null);
   const [hintUsed, setHintUsed] = useState(false);
   const [fatalError, setFatalError] = useState<string | null>(null);
-  
+
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Update board if drill prop changes completely (e.g. Next Drill)
   useEffect(() => {
     try {
         if (!drill || !drill.fen) throw new Error("Drill data missing");
-        
+
         const newGame = new Chess(drill.fen);
         setChessInstance(newGame);
         setFen(newGame.fen());
@@ -68,6 +69,7 @@ export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplet
         console.error("Board Init Error", e);
         setFatalError(`Error loading position: ${drill.fen}`);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drill.id]); // Key off ID to avoid unnecessary re-inits
 
   const triggerCoach = async (finalFen: string, moveSan: string, isCorrect: boolean) => {
@@ -82,35 +84,35 @@ export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplet
       }
   };
 
-  const onPieceDrop = (source: string, target: string) => {
-    if (outcome || isProcessing || !chessInstance) return false;
+  const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs) => {
+    if (outcome || isProcessing || !chessInstance || !targetSquare) return false;
 
     // Speculate logic: create temp instance to check validity
     const tempGame = new Chess(chessInstance.fen());
     let move;
-    
+
     try {
-      move = tempGame.move({ from: source, to: target, promotion: 'q' });
-    } catch (e) { 
-        return false; 
+      move = tempGame.move({ from: sourceSquare, to: targetSquare, promotion: 'q' });
+    } catch (e) {
+        return false;
     }
 
     if (!move) return false;
 
-    const currentPly = 0; // Relative to the drill start, we are at 0 if we assume single move drill mostly?
+    const currentPly = 0; // Relative to drill start, we are at 0 if we assume single move drill mostly?
     // Actually, we should track ply relative to drill start.
-    // However, drill.solutionSan is an array. 
+    // However, drill.solutionSan is an array.
     // If we support multi-move drills, we need to track index.
-    
+
     // For now, let's determine current index by comparing FENs or just maintain a step counter?
     // Simplest is to assume drills are short and use internal history relative to start?
     // But chessInstance history accumulates.
     // Wait, if we loaded from FEN, history is empty in chess.js!
-    // So history().length is exactly the number of moves user made.
+    // So history().length is exactly: number of moves user made.
     const userMadeMovesCount = chessInstance.history().length;
-    
-    const expectedSan = drill.solutionSan[userMadeMovesCount]; 
-    
+
+    const expectedSan = drill.solutionSan[userMadeMovesCount];
+
     if (!expectedSan) {
         setFeedback("End of drill.");
         return false;
@@ -124,15 +126,15 @@ export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplet
     if (isCorrect) {
        // Apply move to real state
        const nextGame = new Chess(chessInstance.fen());
-       nextGame.move({ from: source, to: target, promotion: 'q' });
+       nextGame.move({ from: sourceSquare, to: targetSquare, promotion: 'q' });
        setChessInstance(nextGame);
        setFen(nextGame.fen());
-       
-       // Check if this was the last move in the solution sequence
+
+       // Check if this was: last move in the solution sequence
        if (userMadeMovesCount + 1 >= drill.solutionSan.length) {
            handleSuccess(nextGame.fen(), move.san);
        } else {
-           setFeedback("✅ Correct! Keep going...");
+           setFeedback("Correct! Keep going...");
        }
        return true;
     } else {
@@ -147,16 +149,16 @@ export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplet
     setOutcome(finalOutcome);
     setVisualState('correct');
     setFeedback(learningLoop.getOutcomeFeedback(finalOutcome));
-    
+
     onComplete(finalOutcome, { drillId: drill.id, durationMs, attempts: retryCount + 1 });
     triggerCoach(finalFen, lastMoveSan, true);
   };
 
   const handleFailure = (wrongMoveSan: string) => {
     setVisualState('incorrect');
-    setFeedback(`❌ ${wrongMoveSan} is incorrect.`);
+    setFeedback(`${wrongMoveSan} is incorrect.`);
     setRetryCount(prev => prev + 1);
-    
+
     timeoutRef.current = setTimeout(() => {
         setVisualState('neutral');
         setFeedback(null);
@@ -193,30 +195,30 @@ export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplet
 
       <div className="flex-1 relative flex flex-col items-center justify-center p-4 min-h-0 overflow-hidden">
          <div className="w-full max-w-[500px] flex flex-col items-center gap-3">
-            <div className="w-full aspect-square relative z-0">
-               <Board 
-                   fen={fen} 
-                   onPieceDrop={onPieceDrop}
-                   visualState={visualState}
-                   orientation={chessInstance?.turn() === 'b' ? 'black' : 'white'}
-                   isInteractive={!outcome && !isProcessing}
-               />
-               
-               {/* Coach Loading Overlay */}
-               {isCoaching && (
-                    <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center rounded-lg z-20 animate-fade-in">
-                        <div className="w-12 h-12 mb-4 rounded-full border-4 border-slate-700 border-t-cyan-500 animate-spin"></div>
-                        <div className="text-cyan-400 font-bold text-sm">AI Coach Analyzing...</div>
-                    </div>
-               )}
-            </div>
-            
-            <div className="flex flex-col items-center space-y-2 w-full">
-                <div className="text-xs uppercase tracking-widest text-slate-500 font-semibold">{turnColor} to Move</div>
-                <div className={`px-4 py-2 rounded-lg text-sm text-center font-medium transition-all w-full ${feedback ? 'bg-slate-800 text-white opacity-100' : 'opacity-0'}`}>
-                    {feedback || '...'}
-                </div>
-            </div>
+             <div className="w-full aspect-square relative z-0">
+                <Board
+                    fen={fen}
+                    onPieceDrop={onPieceDrop}
+                    visualState={visualState}
+                    orientation={chessInstance?.turn() === 'b' ? 'black' : 'white'}
+                    isInteractive={!outcome && !isProcessing}
+                />
+
+                {/* Coach Loading Overlay */}
+                {isCoaching && (
+                     <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center rounded-lg z-20 animate-fade-in">
+                         <div className="w-12 h-12 mb-4 rounded-full border-4 border-slate-700 border-t-cyan-500 animate-spin"></div>
+                         <div className="text-cyan-400 font-bold text-sm">AI Coach Analyzing...</div>
+                     </div>
+                )}
+             </div>
+
+             <div className="flex flex-col items-center space-y-2 w-full">
+                 <div className="text-xs uppercase tracking-widest text-slate-500 font-semibold">{turnColor} to Move</div>
+                 <div className={`px-4 py-2 rounded-lg text-sm text-center font-medium transition-all w-full ${feedback ? 'bg-slate-800 text-white opacity-100' : 'opacity-0'}`}>
+                     {feedback || '...'}
+                 </div>
+             </div>
          </div>
       </div>
 
@@ -230,11 +232,11 @@ export const DrillPlayer: React.FC<DrillPlayerProps> = ({ drill, game, onComplet
                                <strong className={coachMsg.verdict === 'PRAISE' ? 'text-emerald-400' : 'text-amber-400'}>{coachMsg.verdict}</strong>: {coachMsg.explanation}
                            </div>
                            <div className="text-xs font-mono text-cyan-400/80 border-t border-slate-700 pt-2 mt-2">
-                               💡 Tip: {coachMsg.ruleOfThumb}
+                               Tip: {coachMsg.ruleOfThumb}
                            </div>
                        </div>
                    </div>
-                   <button onClick={onNext} className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white py-3 rounded-xl font-bold shadow-lg transition-all transform active:scale-95">Next Drill →</button>
+                   <button onClick={onNext} className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white py-3 rounded-xl font-bold shadow-lg transition-all transform active:scale-95">Next Drill &rarr;</button>
               </div>
           ) : outcome ? (
               <div className="text-center space-y-3">
