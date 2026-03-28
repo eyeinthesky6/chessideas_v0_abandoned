@@ -3,10 +3,14 @@ import { Chessboard, PieceDropHandlerArgs, ChessboardOptions } from 'react-chess
 
 interface BoardProps {
   fen: string;
-  onPieceDrop: (args: PieceDropHandlerArgs) => boolean;
+  onPieceDrop?: (args: PieceDropHandlerArgs) => boolean;
   visualState?: 'neutral' | 'correct' | 'incorrect';
   isInteractive?: boolean;
   orientation?: 'white' | 'black';
+  readOnly?: boolean;
+  onSquareClick?: (square: string) => void;
+  selectedSquare?: string | null;
+  legalMoves?: string[];
 }
 
 const Board: React.FC<BoardProps> = ({
@@ -14,7 +18,11 @@ const Board: React.FC<BoardProps> = ({
   onPieceDrop,
   visualState = 'neutral',
   isInteractive = true,
-  orientation = 'white'
+  orientation = 'white',
+  readOnly = false,
+  onSquareClick,
+  selectedSquare = null,
+  legalMoves = []
 }) => {
   const getBorderColor = () => {
     switch (visualState) {
@@ -26,22 +34,79 @@ const Board: React.FC<BoardProps> = ({
 
   const safePosition = (fen && fen.trim() !== '') ? fen : 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
+  // For click-based boards, disable dragging; for drag-and-drop, keep it enabled
+  const allowInteraction = !readOnly && isInteractive;
+
   const chessboardOptions: ChessboardOptions = {
     position: safePosition,
-    onPieceDrop: isInteractive ? onPieceDrop : undefined,
+    onPieceDrop: allowInteraction && !onSquareClick ? onPieceDrop : undefined,
     boardOrientation: orientation as 'white' | 'black',
     darkSquareStyle: { backgroundColor: '#334155' },
     lightSquareStyle: { backgroundColor: '#94a3b8' },
     animationDurationInMs: 200,
-    allowDragging: isInteractive,
+    allowDragging: allowInteraction && !onSquareClick,
     id: 'chess-board'
   };
 
+  // Map legal moves to highlighted squares
+  const highlightedSquares = new Set<string>();
+  if (selectedSquare && legalMoves.length > 0) {
+    // Highlight squares that can be reached from selected square
+    legalMoves.forEach(move => {
+      if (move.startsWith(selectedSquare)) {
+        highlightedSquares.add(move.substring(2));
+      }
+    });
+  }
+
   return (
-    <div className={`w-full max-w-[500px] aspect-square shadow-2xl rounded-lg overflow-hidden border-4 transition-all duration-300 relative ${getBorderColor()}`}>
+    <div
+      className={`w-full max-w-[500px] aspect-square shadow-2xl rounded-lg overflow-hidden border-4 transition-all duration-300 relative ${getBorderColor()}`}
+      onClick={(e) => {
+        if (!onSquareClick || !allowInteraction) return;
+
+        // Get board dimensions and calculate which square was clicked
+        const board = e.currentTarget.querySelector('div');
+        if (!board) return;
+
+        const rect = board.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        // Calculate square (assumes 8x8 board)
+        const file = Math.floor((x / rect.width) * 8); // a-h = 0-7
+        const rank = 7 - Math.floor((y / rect.height) * 8); // 8-1 = 7-0
+
+        if (file >= 0 && file < 8 && rank >= 0 && rank < 8) {
+          const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+          const square = files[file] + (rank + 1);
+          onSquareClick(square);
+        }
+      }}
+    >
       <Chessboard options={chessboardOptions} />
 
-      {/* Overlay for incorrect state - MUST NOT BLOCK CLICKS when hidden */}
+      {/* Legal moves highlighting (click-based boards) */}
+      {onSquareClick && selectedSquare && (
+        <div className="absolute inset-0 pointer-events-none">
+          {Array.from(highlightedSquares).map(square => (
+            <div
+              key={square}
+              className="absolute w-fit h-fit text-cyan-400 flex items-center justify-center"
+              style={{
+                width: '12.5%',
+                height: '12.5%',
+                left: `${((square.charCodeAt(0) - 97) / 8) * 100}%`,
+                bottom: `${(parseInt(square[1]) - 1) / 8 * 100}%`
+              }}
+            >
+              <div className="w-2 h-2 bg-cyan-400 rounded-full" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Overlay for incorrect state */}
       {visualState === 'incorrect' && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
           <div className="bg-red-900/90 text-white px-6 py-2 rounded-full font-bold backdrop-blur-sm animate-bounce shadow-lg">
@@ -53,4 +118,4 @@ const Board: React.FC<BoardProps> = ({
   );
 };
 
-export default Board;
+export default Board; export { Board };

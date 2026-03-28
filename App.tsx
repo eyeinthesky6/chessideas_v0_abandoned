@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { LinkedAccount, AccountProvider, ChessGame, TimeControl } from './types';
+import { LinkedAccount, AccountProvider, ChessGame, TimeControl, CriticalMoment } from './types';
 import { fetchRecentGames, getDemoGames } from './services/lichessService';
 import { logEvent, getRecentLogs } from './services/logger';
 import { APP_NAME } from './constants';
 import { persistence } from './services/persistence';
+import { ReplayMode } from './components/ReplayMode';
+import { RetryMode } from './components/RetryMode';
+import { gameAnalysis } from './services/gameAnalysis';
 
 const Icons = {
   Brain: () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>,
@@ -22,6 +25,7 @@ export default function App() {
   const [user, setUser] = useState<LinkedAccount | null>(null);
   const [games, setGames] = useState<ChessGame[]>([]);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+  const [selectedMoment, setSelectedMoment] = useState<CriticalMoment | null>(null);
   const [loadingState, setLoadingState] = useState<{status: string, progress: number} | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
@@ -253,40 +257,73 @@ export default function App() {
     );
   }
 
-  // REPLAY_MODE VIEW (Placeholder - will be components/ReplayMode.tsx)
+  // REPLAY_MODE VIEW
   if (view === View.REPLAY_MODE) {
     const game = games.find(g => g.id === selectedGameId);
     if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
+    
     return (
       <Layout>
-        <div className="min-h-screen pb-20 p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h1 className="text-2xl font-bold text-white">Replay Mode</h1>
-            <button onClick={() => setView(View.GAME_DETAIL)} className="text-sm text-slate-500 hover:text-slate-400">← Back</button>
-          </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 text-center text-slate-400">
-            <p className="mb-4">Replay Mode Component Coming Soon</p>
-            <p className="text-sm">Step through game moves with commentary</p>
-          </div>
-        </div>
+        <ReplayMode 
+          game={game} 
+          onBack={() => setView(View.GAME_DETAIL)}
+        />
       </Layout>
     );
   }
 
-  // RETRY_MODE VIEW (Placeholder - will be components/RetryMode.tsx)
+  // RETRY_MODE VIEW
   if (view === View.RETRY_MODE) {
     const game = games.find(g => g.id === selectedGameId);
     if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
+    
+    // If moment already selected, show RetryMode
+    if (selectedMoment) {
+      return (
+        <Layout>
+          <RetryMode 
+            game={game}
+            moment={selectedMoment}
+            onBack={() => { setSelectedMoment(null); setView(View.GAME_DETAIL); }}
+          />
+        </Layout>
+      );
+    }
+
+    // Otherwise, show moment selection
+    const moments = gameAnalysis.identifyCriticalMoments(game);
     return (
       <Layout>
-        <div className="min-h-screen pb-20 p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h1 className="text-2xl font-bold text-white">Retry Mode</h1>
-            <button onClick={() => setView(View.GAME_DETAIL)} className="text-sm text-slate-500 hover:text-slate-400">← Back</button>
-          </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 text-center text-slate-400">
-            <p className="mb-4">Retry Mode Component Coming Soon</p>
-            <p className="text-sm">Practice a better continuation from this position</p>
+        <div className="min-h-screen pb-20">
+          <header className="p-6 border-b border-slate-800">
+            <button onClick={() => setView(View.GAME_DETAIL)} className="text-sm text-slate-500 hover:text-slate-400 mb-4 transition-colors flex items-center gap-1">← Back</button>
+            <h1 className="text-2xl font-bold text-white">Select Moment to Practice</h1>
+            <p className="text-sm text-slate-400 mt-2">Found {moments.length} critical moments in this game</p>
+          </header>
+          <div className="p-6 space-y-3">
+            {moments.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-slate-400 mb-4">No critical moments identified yet.</p>
+                <button onClick={() => setView(View.GAME_DETAIL)} className="text-slate-500 hover:text-slate-400 text-sm">Go Back</button>
+              </div>
+            ) : (
+              moments.map((moment, idx) => (
+                <button
+                  key={moment.id}
+                  onClick={() => { setSelectedMoment(moment); }}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-left hover:border-cyan-500/50 transition-all"
+                >
+                  <div className="flex justify-between items-start gap-4">
+                    <div className="flex-1">
+                      <div className="font-semibold text-slate-200">Moment #{idx + 1}: {moment.reason}</div>
+                      <div className="text-sm text-slate-400 mt-2">{moment.consequence}</div>
+                      <div className="text-xs text-slate-500 mt-2">Move {moment.moveNumber}</div>
+                    </div>
+                    <div className="text-cyan-400 text-lg">→</div>
+                  </div>
+                </button>
+              ))
+            )}
           </div>
         </div>
       </Layout>
