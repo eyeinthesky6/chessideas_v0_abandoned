@@ -1,13 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { UserProfile, Drill, DrillSchedule, Theme, DrillOutcome, LinkedAccount, AccountProvider, TrainingMode, ChessGame, TimeControl } from './types';
-import { fetchRecentGames } from './services/lichessService';
-import { fetchChessComGames } from './services/chesscomService';
-import { generateDrillFromMode, generateDemoDrill, getDemoGames } from './services/analysisService';
-import { scheduler } from './services/scheduler';
-import { createInitialSkill, updateSkill } from './services/skillService';
+import { LinkedAccount, AccountProvider, ChessGame, TimeControl } from './types';
+import { fetchRecentGames, getDemoGames } from './services/lichessService';
 import { logEvent, getRecentLogs } from './services/logger';
-import { DrillPlayer } from './components/DrillPlayer';
-import { Dashboard } from './components/Dashboard';
 import { APP_NAME } from './constants';
 import { persistence } from './services/persistence';
 
@@ -15,60 +9,52 @@ const Icons = {
   Brain: () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>,
   User: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>,
   Bug: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>,
-  Target: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>,
-  Flag: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21v-8a2 2 0 012-2h10a2 2 0 012 2v8m2-2h-2m2-4h-2m-2-4h-2m-2-4h-2m-2-4h-2" /></svg>
 };
 
-enum View { ONBOARDING, IMPORT_SUMMARY, MODE_SELECTION, DASHBOARD, TRAINING, PROFILE }
+// View enum: Onboarding → Game List → Game Detail → Replay/Retry
+enum View { ONBOARDING, GAME_LIST, GAME_DETAIL, REPLAY_MODE, RETRY_MODE, PROFILE }
 
 interface ToastMessage { id: number; text: string; type: 'error' | 'success' | 'info'; }
 
 export default function App() {
+  // MVP State: simple and focused
   const [view, setView] = useState<View>(View.ONBOARDING);
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [rawGames, setRawGames] = useState<ChessGame[]>([]);
-  const [drills, setDrills] = useState<Drill[]>([]);
-  const [schedules, setSchedules] = useState<Record<string, DrillSchedule>>({});
-  const [selectedTimeControls, setSelectedTimeControls] = useState<TimeControl[]>(['rapid', 'blitz', 'classical']);
-  const [sessionQueue, setSessionQueue] = useState<string[]>([]);
-  const [activeQueueIndex, setActiveQueueIndex] = useState(0);
+  const [user, setUser] = useState<LinkedAccount | null>(null);
+  const [games, setGames] = useState<ChessGame[]>([]);
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [loadingState, setLoadingState] = useState<{status: string, progress: number} | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
+  // Load persisted data on mount
   useEffect(() => {
     try {
-        const loadedUser = persistence.loadUser();
-        if (loadedUser) {
-          setUser(loadedUser);
-          setRawGames(persistence.loadGames());
-          setDrills(persistence.loadDrills());
-          setSchedules(persistence.loadSchedules());
-          setSelectedTimeControls(persistence.loadTimeControls());
-          setView(View.DASHBOARD);
-        }
-    } catch (e) { console.error(e); }
+      const loadedUser = persistence.loadUser();
+      if (loadedUser) {
+        setUser(loadedUser);
+        setGames(persistence.loadGames());
+        setView(View.GAME_LIST);
+      }
+    } catch (e) { console.error('[App] Load error:', e); }
   }, []);
 
+  // Persist data when changed
   useEffect(() => {
     if (user) persistence.saveUser(user);
-    if (rawGames.length) persistence.saveGames(rawGames);
-    if (drills.length) persistence.saveDrills(drills);
-    if (Object.keys(schedules).length) persistence.saveSchedules(schedules);
-    persistence.saveTimeControls(selectedTimeControls);
-  }, [user, rawGames, drills, schedules, selectedTimeControls]);
+    if (games.length) persistence.saveGames(games);
+  }, [user, games]);
 
   const showToast = (text: string, type: 'error' | 'success' | 'info' = 'info') => {
-      const id = Date.now();
-      setToasts(prev => [...prev, { id, text, type }]);
-      setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000);
+    const id = Date.now();
+    setToasts(prev => [...prev, { id, text, type }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000);
   };
 
   const handleFullReset = () => {
-      if (window.confirm("Are you sure? This will delete all local data.")) {
-          persistence.clearAll();
-          window.location.reload();
-      }
+    if (window.confirm("Are you sure? This will delete all local data.")) {
+      persistence.clearAll();
+      window.location.reload();
+    }
   };
 
   const handleImport = async (usernameInput: string, provider: AccountProvider) => {
@@ -77,17 +63,18 @@ export default function App() {
       let newGames: ChessGame[] = [];
       let isDemo = false;
 
-      // EXPLICIT DEMO LOGIC
       if (usernameInput === 'demo') {
-         newGames = getDemoGames();
-         isDemo = true;
+        newGames = getDemoGames();
+        isDemo = true;
       } else if (provider === 'lichess') {
-         newGames = await fetchRecentGames(usernameInput, 60);
+        newGames = await fetchRecentGames(usernameInput, 60);
       } else {
-         newGames = await fetchChessComGames(usernameInput, 40);
+        showToast('Chess.com import coming in Phase 1', 'info');
+        setLoadingState(null);
+        return;
       }
 
-      setLoadingState({ status: `Analyzed ${newGames.length} games`, progress: 100 });
+      setLoadingState({ status: `Imported ${newGames.length} games`, progress: 100 });
 
       if (newGames.length === 0) {
         setLoadingState(null);
@@ -95,293 +82,279 @@ export default function App() {
         return;
       }
 
-      const finalUsername = isDemo ? 'Demo User' : (newGames[0]?.white === 'Anonymous' ? usernameInput : newGames[0]?.white || usernameInput);
-
-      const newUserProfile = user ? {
-          ...user,
-          accounts: [...user.accounts, { provider, username: finalUsername, status: 'active', lastSyncAt: Date.now() }]
-      } : {
-          id: `user-${Date.now()}`,
-          username: finalUsername,
-          accounts: [{ provider, username: finalUsername, status: 'active', lastSyncAt: Date.now() }],
-          rating: 1200,
-          skills: Object.values(Theme).reduce((acc, theme) => { acc[theme as Theme] = createInitialSkill(); return acc; }, {} as Record<Theme, any>)
+      // Save user account
+      const newUser: LinkedAccount = {
+        provider,
+        username: isDemo ? 'Demo User' : usernameInput,
+        status: 'active',
+        lastSyncAt: Date.now()
       };
+      setUser(newUser);
 
-      setUser(newUserProfile);
-
-      const gameIds = new Set(rawGames.map(g => g.id));
+      // Deduplicate and save games
+      const gameIds = new Set(games.map(g => g.id));
       const uniqueNewGames = newGames.filter(g => !gameIds.has(g.id));
-      setRawGames(prev => [...prev, ...uniqueNewGames]);
+      setGames(prev => [...prev, ...uniqueNewGames]);
 
       setLoadingState(null);
-      setView(View.DASHBOARD);
-
+      setView(View.GAME_LIST);
     } catch (e: any) {
       showToast(e.message || "Import failed", 'error');
       setLoadingState(null);
     }
   };
 
-  const handleModeSelect = (mode: TrainingMode, options: any = {}) => {
-      setLoadingState({ status: "Preparing training session...", progress: 50 });
-
-      try {
-        // If we are in demo mode, allow any of the demo games
-        const isDemoUser = rawGames.some(g => g.id.startsWith('demo-game'));
-        const eligibleGames = isDemoUser
-            ? rawGames
-            : rawGames.filter(g => selectedTimeControls.includes(g.timeControl) || g.timeControl === 'unknown');
-
-        if (eligibleGames.length === 0) {
-            throw new Error("No games match selected filters.");
-        }
-
-        let selectedMode = mode;
-        if (mode === TrainingMode.ANY) {
-            const r = Math.random();
-            if (r < 0.4) selectedMode = TrainingMode.CRITICAL_POSITION;
-            else if (r < 0.65) selectedMode = TrainingMode.RANDOM_MOMENT;
-            else if (r < 0.85) selectedMode = TrainingMode.START_FROM_MOVE;
-            else selectedMode = TrainingMode.ENDGAME_FINISH;
-        }
-
-        const drill = generateDrillFromMode(eligibleGames, selectedMode, options);
-        startSessionWithDrill(drill);
-
-      } catch (e: any) {
-          setLoadingState(null);
-          showToast(e.message || "Drill generation failed.", 'error');
-      }
-  };
-
-  const startSessionWithDrill = (drill: Drill) => {
-      setDrills(prev => [...prev, drill]);
-      setSchedules(prev => ({...prev, [drill.id]: scheduler.createInitialSchedule(drill.id)}));
-      setSessionQueue([drill.id]);
-      setActiveQueueIndex(0);
-
-      setTimeout(() => { setLoadingState(null); setView(View.TRAINING); }, 500);
-  };
-
-  const handleDrillComplete = (outcome: DrillOutcome, resultData: any) => {
-      if (!user) return;
-      const currentDrillId = sessionQueue[activeQueueIndex];
-      const drill = drills.find(d => d.id === currentDrillId);
-      if (!drill) return;
-
-      const currentSchedule = schedules[drill.id];
-      const newSchedule = scheduler.calculateNext(currentSchedule, outcome);
-      setSchedules(prev => ({ ...prev, [drill.id]: newSchedule }));
-
-      const oldSkill = user.skills[drill.theme];
-      const newSkill = updateSkill(oldSkill, outcome, drill.difficulty);
-
-      setUser({ ...user, skills: { ...user.skills, [drill.theme]: newSkill } });
-      logEvent('drill_completed', { ...resultData, outcome }, user.id);
-  };
-
   const handleLogout = () => {
-      persistence.clearAll();
-      window.location.reload();
+    persistence.clearAll();
+    window.location.reload();
   };
 
   if (loadingState) return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6">
-          <div className="w-16 h-16 mb-6 rounded-full border-4 border-slate-800 border-t-cyan-500 animate-spin"></div>
-          <h2 className="text-xl text-slate-200 font-semibold mb-2">{loadingState.status}</h2>
-      </div>
+    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6">
+      <div className="w-16 h-16 mb-6 rounded-full border-4 border-slate-800 border-t-cyan-500 animate-spin"></div>
+      <h2 className="text-xl text-slate-200 font-semibold mb-2">{loadingState.status}</h2>
+    </div>
   );
 
   const Layout = ({ children }: { children: React.ReactNode }) => (
-      <div className="min-h-screen bg-slate-950 text-slate-200 font-sans selection:bg-cyan-500/30">
-          {children}
-          <div className="fixed top-4 right-4 z-[100] flex flex-col items-end pointer-events-none space-y-2">
-              {toasts.map(t => (
-                  <div key={t.id} className={`px-4 py-3 rounded-lg shadow-xl backdrop-blur-md border text-sm font-medium max-w-sm ${t.type === 'error' ? 'bg-red-900/90 border-red-500/50' : 'bg-slate-800/90 border-slate-700'}`}>{t.text}</div>
-              ))}
-          </div>
-          <button onClick={() => setShowDiagnostics(!showDiagnostics)} className="fixed bottom-4 right-4 p-3 bg-slate-900/50 hover:bg-slate-800 text-slate-600 rounded-full z-50 border border-slate-800/50 backdrop-blur-sm transition-all hover:scale-110"><Icons.Bug /></button>
-          {showDiagnostics && (
-              <div className="fixed inset-0 z-[200] bg-slate-950/95 backdrop-blur p-6 overflow-auto font-mono text-xs">
-                  <div className="flex justify-between items-center mb-4 pb-4 border-b border-slate-800">
-                      <h2 className="text-lg font-bold text-cyan-500">Diagnostics</h2>
-                      <button onClick={() => setShowDiagnostics(false)} className="px-4 py-2 bg-slate-800 rounded hover:bg-slate-700 text-slate-300 transition-colors">Close</button>
-                  </div>
-                  <div className="mb-6">
-                      <button onClick={handleFullReset} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg w-full transition-colors">RESET ALL DATA</button>
-                  </div>
-                  <div className="space-y-2">
-                      {getRecentLogs().map((log: any, i: number) => (
-                          <div key={i} className={`border-l-2 pl-2 py-2 ${log.level === 'error' ? 'border-red-500' : 'border-slate-700'}`}>
-                              <span className="font-bold mr-2 text-slate-400">{log.event}</span>
-                              <span className="opacity-70 text-slate-500 break-all">{JSON.stringify(log.data).slice(0, 100)}</span>
-                          </div>
-                      ))}
-                  </div>
-              </div>
-          )}
+    <div className="min-h-screen bg-slate-950 text-slate-200 font-sans selection:bg-cyan-500/30">
+      {children}
+      <div className="fixed top-4 right-4 z-[100] flex flex-col items-end pointer-events-none space-y-2">
+        {toasts.map(t => (
+          <div key={t.id} className={`px-4 py-3 rounded-lg shadow-xl backdrop-blur-md border text-sm font-medium max-w-sm ${t.type === 'error' ? 'bg-red-900/90 border-red-500/50' : 'bg-slate-800/90 border-slate-700'}`}>{t.text}</div>
+        ))}
       </div>
+      <button onClick={() => setShowDiagnostics(!showDiagnostics)} className="fixed bottom-4 right-4 p-3 bg-slate-900/50 hover:bg-slate-800 text-slate-600 rounded-full z-50 border border-slate-800/50 backdrop-blur-sm transition-all hover:scale-110"><Icons.Bug /></button>
+      {showDiagnostics && (
+        <div className="fixed inset-0 z-[200] bg-slate-950/95 backdrop-blur p-6 overflow-auto font-mono text-xs">
+          <div className="flex justify-between items-center mb-4 pb-4 border-b border-slate-800">
+            <h2 className="text-lg font-bold text-cyan-500">Diagnostics</h2>
+            <button onClick={() => setShowDiagnostics(false)} className="px-4 py-2 bg-slate-800 rounded hover:bg-slate-700 text-slate-300 transition-colors">Close</button>
+          </div>
+          <div className="mb-6">
+            <button onClick={handleFullReset} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg w-full transition-colors">RESET ALL DATA</button>
+          </div>
+          <div className="space-y-2">
+            {getRecentLogs().map((log: any, i: number) => (
+              <div key={i} className={`border-l-2 pl-2 py-2 ${log.level === 'error' ? 'border-red-500' : 'border-slate-700'}`}>
+                <span className="font-bold mr-2 text-slate-400">{log.event}</span>
+                <span className="opacity-70 text-slate-500 break-all">{JSON.stringify(log.data).slice(0, 100)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 
+  // ONBOARDING VIEW
   if (view === View.ONBOARDING) return (
-      <Layout>
-          <div className="min-h-screen flex items-center justify-center p-6">
-              <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-8">
-                  <div className="flex flex-col items-center justify-center gap-3 mb-8">
-                      <Icons.Brain />
-                      <h1 className="text-2xl font-bold tracking-tight text-white">{APP_NAME}</h1>
-                  </div>
-                  <div className="space-y-4">
-                      <ImportForm provider="lichess" label="Connect Lichess" onSubmit={handleImport} />
-                      <ImportForm provider="chesscom" label="Connect Chess.com" onSubmit={handleImport} />
-                  </div>
-                  <div className="mt-6 pt-6 border-t border-slate-800 text-center">
-                      <button onClick={() => handleImport('demo', 'lichess')} className="text-xs text-slate-500 hover:text-slate-400 transition-colors">Try Demo Mode</button>
-                  </div>
-              </div>
+    <Layout>
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-8">
+          <div className="flex flex-col items-center justify-center gap-3 mb-8">
+            <Icons.Brain />
+            <h1 className="text-2xl font-bold tracking-tight text-white">{APP_NAME}</h1>
           </div>
-      </Layout>
+          <div className="space-y-4">
+            <ImportForm provider="lichess" label="Connect Lichess" onSubmit={handleImport} />
+          </div>
+          <div className="mt-6 pt-6 border-t border-slate-800 text-center">
+            <button onClick={() => handleImport('demo', 'lichess')} className="text-xs text-slate-500 hover:text-slate-400 transition-colors">Try Demo Mode</button>
+          </div>
+        </div>
+      </div>
+    </Layout>
   );
 
-  if (view === View.MODE_SELECTION) {
-    const isDemoUser = rawGames.some(g => g.id.startsWith('demo-game'));
-    const eligibleCount = isDemoUser ? rawGames.length : rawGames.filter(g => selectedTimeControls.includes(g.timeControl) || g.timeControl === 'unknown').length;
-
+  // GAME_LIST VIEW
+  if (view === View.GAME_LIST) {
     return (
       <Layout>
-          <div className="min-h-screen p-6 pb-20">
-              <header className="w-full max-w-md mb-6">
-                  <button onClick={() => setView(View.DASHBOARD)} className="text-sm text-slate-500 hover:text-slate-400 mb-4 transition-colors flex items-center gap-1">← Back</button>
-                  <h1 className="text-2xl font-bold text-white mb-2">Training Mode</h1>
-                  <p className="text-slate-400 text-sm">Pool: {eligibleCount} games</p>
-              </header>
-              <div className="w-full max-w-md space-y-3">
-                  <button onClick={() => handleModeSelect(TrainingMode.ANY)} className="w-full bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white p-6 rounded-xl shadow-lg text-left transition-all hover:scale-[1.02] active:scale-95"><span className="font-bold text-lg">Any (Surprise Me)</span></button>
-                  <div className="grid grid-cols-1 gap-3">
-                      <ModeCard title="Random Moment" desc="Jump into a random point." icon={<Icons.Target />} onClick={() => handleModeSelect(TrainingMode.RANDOM_MOMENT)} />
-                      <ModeCard title="Critical Position" desc="Start from a pivotal moment." icon={<Icons.Brain />} onClick={() => handleModeSelect(TrainingMode.CRITICAL_POSITION)} />
-                      <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                          <div className="font-bold text-white mb-2">Start from Move N</div>
-                          <div className="grid grid-cols-3 gap-2">
-                              {[6, 10, 14].map(n => <button key={n} onClick={() => handleModeSelect(TrainingMode.START_FROM_MOVE, { startMove: n })} className="bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 py-2 rounded-lg border border-slate-700 transition-all hover:scale-[1.02] active:scale-95">Move {n}</button>)}
-                          </div>
-                      </div>
-                      <ModeCard title="Endgame Finish" desc="Convert endgame." icon={<Icons.Flag />} onClick={() => handleModeSelect(TrainingMode.ENDGAME_FINISH)} />
-                  </div>
+        <div className="min-h-screen pb-20">
+          <header className="p-6 border-b border-slate-800">
+            <h1 className="text-3xl font-bold text-white mb-2">Your Games</h1>
+            <p className="text-slate-400">{games.length} games imported</p>
+          </header>
+          <div className="p-6 space-y-3">
+            {games.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-slate-400 mb-4">No games yet. Import from Lichess!</p>
+                <button onClick={() => setView(View.ONBOARDING)} className="bg-cyan-500 hover:bg-cyan-400 text-white px-4 py-2 rounded-lg transition-all text-sm">Import Games</button>
               </div>
+            ) : (
+              games.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(game => (
+                <button
+                  key={game.id}
+                  onClick={() => { setSelectedGameId(game.id); setView(View.GAME_DETAIL); }}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-left hover:border-cyan-500/50 transition-all"
+                >
+                  <div className="flex justify-between items-start gap-4">
+                    <div className="flex-1">
+                      <div className="font-semibold text-slate-200">{game.white === user?.username ? `vs ${game.black}` : `vs ${game.white}`}</div>
+                      <div className="text-xs text-slate-500 mt-1">{new Date(game.date).toLocaleDateString()} • {game.timeControl}</div>
+                    </div>
+                    <div className={`text-lg font-bold ${game.result === '1-0' && game.white === user?.username ? 'text-emerald-400' : game.result === '0-1' && game.white === user?.username ? 'text-red-400' : 'text-amber-400'}`}>
+                      {game.result}
+                    </div>
+                  </div>
+                </button>
+              ))
+            )}
           </div>
+          <NavBar active="games" onNav={setView} />
+        </div>
       </Layout>
     );
   }
 
-  if (view === View.DASHBOARD) {
+  // GAME_DETAIL VIEW
+  if (view === View.GAME_DETAIL) {
+    const game = games.find(g => g.id === selectedGameId);
+    if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
+    
     return (
       <Layout>
-          <div className="min-h-screen pb-20">
-              <Dashboard user={user} onTrain={() => setView(View.MODE_SELECTION)} selectedTimeControls={selectedTimeControls} onToggleTimeControl={(tc) => setSelectedTimeControls(prev => prev.includes(tc) ? prev.filter(t => t !== tc) : [...prev, tc])} />
-              <NavBar active="home" onNav={setView} />
+        <div className="min-h-screen pb-20">
+          <header className="p-6 border-b border-slate-800">
+            <button onClick={() => setView(View.GAME_LIST)} className="text-sm text-slate-500 hover:text-slate-400 mb-4 transition-colors flex items-center gap-1">← Back</button>
+            <h1 className="text-2xl font-bold text-white">{game.white === user?.username ? `vs ${game.black}` : `vs ${game.white}`}</h1>
+            <p className="text-sm text-slate-400 mt-2">{new Date(game.date).toLocaleDateString()} • {game.timeControl}</p>
+          </header>
+          <div className="p-6 space-y-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-lg p-6">
+              <p className="text-slate-400 text-sm mb-4">Ready to review this game?</p>
+              <div className="space-y-3">
+                <button 
+                  onClick={() => setView(View.REPLAY_MODE)}
+                  className="w-full bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-3 rounded-lg font-semibold transition-all hover:scale-[1.02] active:scale-95"
+                >
+                  Replay Mode
+                </button>
+                <button 
+                  onClick={() => setView(View.RETRY_MODE)}
+                  className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 px-6 py-3 rounded-lg font-semibold transition-all hover:scale-[1.02] active:scale-95 border border-slate-700"
+                >
+                  Retry Mode
+                </button>
+              </div>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
+              <h3 className="font-semibold text-slate-200 mb-2">Game Info</h3>
+              <div className="space-y-2 text-sm text-slate-400">
+                <div>Result: {game.result}</div>
+                <div>Rated: {game.rated ? 'Yes' : 'No'}</div>
+                <div>Source: {game.source}</div>
+              </div>
+            </div>
           </div>
+        </div>
       </Layout>
     );
   }
 
-  if (view === View.TRAINING) {
-      const currentDrill = drills.find(d => d.id === sessionQueue[activeQueueIndex]);
-      const sourceGame = rawGames.find(g => g.id === currentDrill?.sourceGameId);
-      if (!currentDrill) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.DASHBOARD)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back to Dashboard</button></div></Layout>;
-      return (
-          <Layout>
-               <div className="h-screen w-full overflow-hidden relative pb-safe">
-                    <DrillPlayer key={currentDrill.id} drill={currentDrill} game={sourceGame} schedule={null} userSkills={user?.skills} userId={user?.id || 'anon'} onComplete={handleDrillComplete} onNext={() => { if (activeQueueIndex + 1 < sessionQueue.length) setActiveQueueIndex(prev => prev + 1); else { setSessionQueue([]); setView(View.DASHBOARD); }}} />
-                    <button onClick={() => setView(View.DASHBOARD)} className="absolute top-4 left-4 z-20 p-3 bg-slate-900/80 backdrop-blur-sm rounded-full text-slate-400 hover:bg-slate-700 transition-all hover:scale-110 border border-slate-800/50">←</button>
-               </div>
-          </Layout>
-      );
+  // REPLAY_MODE VIEW (Placeholder - will be components/ReplayMode.tsx)
+  if (view === View.REPLAY_MODE) {
+    const game = games.find(g => g.id === selectedGameId);
+    if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
+    return (
+      <Layout>
+        <div className="min-h-screen pb-20 p-6">
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-2xl font-bold text-white">Replay Mode</h1>
+            <button onClick={() => setView(View.GAME_DETAIL)} className="text-sm text-slate-500 hover:text-slate-400">← Back</button>
+          </div>
+          <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 text-center text-slate-400">
+            <p className="mb-4">Replay Mode Component Coming Soon</p>
+            <p className="text-sm">Step through game moves with commentary</p>
+          </div>
+        </div>
+      </Layout>
+    );
   }
 
+  // RETRY_MODE VIEW (Placeholder - will be components/RetryMode.tsx)
+  if (view === View.RETRY_MODE) {
+    const game = games.find(g => g.id === selectedGameId);
+    if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
+    return (
+      <Layout>
+        <div className="min-h-screen pb-20 p-6">
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-2xl font-bold text-white">Retry Mode</h1>
+            <button onClick={() => setView(View.GAME_DETAIL)} className="text-sm text-slate-500 hover:text-slate-400">← Back</button>
+          </div>
+          <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 text-center text-slate-400">
+            <p className="mb-4">Retry Mode Component Coming Soon</p>
+            <p className="text-sm">Practice a better continuation from this position</p>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  // PROFILE VIEW
   if (view === View.PROFILE) {
     return (
-          <Layout>
-              <div className="min-h-screen pb-20 p-6">
-                  <header className="flex justify-between items-center mb-8">
-                      <h1 className="text-2xl font-bold text-white">Profile</h1>
-                      <button onClick={handleLogout} className="text-sm text-red-400 hover:text-red-300 transition-colors">Log Out</button>
-                  </header>
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 mb-6 flex items-center gap-4">
-                      <div className="w-16 h-16 bg-slate-800 rounded-full border-2 border-cyan-500 flex items-center justify-center"><Icons.User /></div>
-                      <div>
-                          <h2 className="text-lg font-bold text-white mb-1">{user?.username}</h2>
-                          <p className="text-sm text-slate-400">{user?.accounts.length} linked accounts</p>
-                      </div>
-                  </div>
-                  <div className="mb-8">
-                      <h3 className="text-sm font-bold text-slate-400 mb-4 uppercase tracking-wide">Linked Accounts</h3>
-                      <div className="space-y-3">
-                          {user?.accounts.map((acc, i) => (
-                              <div key={i} className="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-800">
-                                  <span className="capitalize text-slate-300">{acc.provider}</span>
-                                  <span className="text-cyan-400">{acc.username}</span>
-                              </div>
-                          ))}
-                      </div>
-                  </div>
-                  <NavBar active="profile" onNav={setView} />
+      <Layout>
+        <div className="min-h-screen pb-20 p-6">
+          <header className="flex justify-between items-center mb-8">
+            <h1 className="text-2xl font-bold text-white">Profile</h1>
+            <button onClick={handleLogout} className="text-sm text-red-400 hover:text-red-300 transition-colors">Log Out</button>
+          </header>
+          {user && (
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 mb-6 flex items-center gap-4">
+              <div className="w-16 h-16 bg-slate-800 rounded-full border-2 border-cyan-500 flex items-center justify-center"><Icons.User /></div>
+              <div>
+                <h2 className="text-lg font-bold text-white mb-1">{user.username}</h2>
+                <p className="text-sm text-slate-400 capitalize">{user.provider} • {user.status}</p>
               </div>
-          </Layout>
+            </div>
+          )}
+          <NavBar active="profile" onNav={setView} />
+        </div>
+      </Layout>
     );
   }
 
-  return <div>Unknown</div>;
+  return <div>Unknown view</div>;
 }
 
-const ModeCard = ({ title, desc, icon, onClick }: any) => (
-    <button onClick={onClick} className="w-full bg-slate-900 border border-slate-800 p-5 rounded-xl hover:bg-slate-800 text-left transition-all hover:scale-[1.02] active:scale-95">
-        <div className="flex items-start gap-4">
-            <div className="bg-slate-800 p-3 rounded-xl text-cyan-400 shrink-0">{icon}</div>
-            <div className="flex-1 min-w-0">
-                <div className="font-bold text-white text-lg">{title}</div>
-                <div className="text-slate-400 text-sm">{desc}</div>
-            </div>
-        </div>
-    </button>
-);
-
 const ImportForm = ({ provider, label, onSubmit }: any) => {
-    const [val, setVal] = useState("");
-    return (
-        <form onSubmit={(e) => { e.preventDefault(); onSubmit(val, provider); }} className="relative">
-            <input
-                type="text"
-                placeholder="Username"
-                value={val}
-                onChange={e => setVal(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg py-4 px-5 text-white placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none transition-colors"
-            />
-            <button
-                type="submit"
-                disabled={!val}
-                className="absolute right-2 top-2 bottom-2 bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg text-xs text-slate-300 transition-colors border border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-                {label}
-            </button>
-        </form>
-    );
+  const [val, setVal] = useState("");
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onSubmit(val, provider); }} className="relative">
+      <input
+        type="text"
+        placeholder="Username"
+        value={val}
+        onChange={e => setVal(e.target.value)}
+        className="w-full bg-slate-950 border border-slate-700 rounded-lg py-4 px-5 text-white placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none transition-colors"
+      />
+      <button
+        type="submit"
+        disabled={!val}
+        className="absolute right-2 top-2 bottom-2 bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg text-xs text-slate-300 transition-colors border border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {label}
+      </button>
+    </form>
+  );
 };
 
 const NavBar = ({ active, onNav }: any) => (
-    <nav className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 pb-safe pt-3 px-6 flex justify-around z-50">
-        <NavBtn icon={<Icons.Brain />} label="Home" active={active === 'home'} onClick={() => onNav(View.DASHBOARD)} />
-        <NavBtn icon={<Icons.User />} label="Profile" active={active === 'profile'} onClick={() => onNav(View.PROFILE)} />
-    </nav>
+  <nav className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 pb-safe pt-3 px-6 flex justify-around z-50">
+    <NavBtn icon={<Icons.Brain />} label="Games" active={active === 'games'} onClick={() => onNav(View.GAME_LIST)} />
+    <NavBtn icon={<Icons.User />} label="Profile" active={active === 'profile'} onClick={() => onNav(View.PROFILE)} />
+  </nav>
 );
 
 const NavBtn = ({ icon, label, active, onClick }: any) => (
-    <button
-        onClick={onClick}
-        className={`flex flex-col items-center gap-1 transition-all hover:scale-110 ${active ? 'text-cyan-400' : 'text-slate-500'}`}
-    >
-        {icon}
-        <span className="text-xs font-medium">{label}</span>
-    </button>
+  <button
+    onClick={onClick}
+    className={`flex flex-col items-center gap-1 transition-all hover:scale-110 ${active ? 'text-cyan-400' : 'text-slate-500'}`}
+  >
+    {icon}
+    <span className="text-xs font-medium">{label}</span>
+  </button>
 );

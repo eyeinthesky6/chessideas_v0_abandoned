@@ -1,4 +1,10 @@
 import { ChessGame, TimeControl } from '../types';
+import {
+  DEMO_PGN_ANDERSSEN,
+  DEMO_PGN_MORPHY,
+  DEMO_PGN_FISCHER,
+  DEMO_PGN_KASPAROV
+} from '../constants';
 
 const LICHESS_API_BASE = 'https://lichess.org/api';
 
@@ -86,4 +92,55 @@ export const fetchRecentGames = async (usernameInput: string, count: number = 10
     console.error("Failed to fetch games", error);
     throw error;
   }
+};
+
+/** Demo games for testing without API calls */
+export const getDemoGames = (): ChessGame[] => {
+  const games: ChessGame[] = [
+    {
+      id: 'demo-game-anderssen',
+      white: 'Adolf Anderssen',
+      black: 'Jean Dufresne',
+      pgn: DEMO_PGN_ANDERSSEN,
+      date: '1851-06-21',
+      result: '1-0',
+      source: 'lichess',
+      timeControl: 'classical',
+      rated: false
+    },
+    {
+      id: 'demo-game-morphy',
+      white: 'Paul Morphy',
+      black: 'Duke Karl',
+      pgn: DEMO_PGN_MORPHY,
+      date: '1858-01-01',
+      result: '1-0',
+      source: 'lichess',
+      timeControl: 'classical',
+      rated: false
+    },
+    {
+      id: 'demo-game-fischer',
+      white: 'Donald Byrne',
+      black: 'Bobby Fischer',
+      pgn: DEMO_PGN_FISCHER,
+      date: '1956-10-17',
+      result: '0-1',
+      source: 'lichess',
+      timeControl: 'classical',
+      rated: false
+    },
+    {
+      id: 'demo-game-kasparov',
+      white: 'Garry Kasparov',
+      black: 'Veselin Topalov',
+      pgn: DEMO_PGN_KASPAROV,
+      date: '1999-01-20',
+      result: '1-0',
+      source: 'lichess',
+      timeControl: 'classical',
+      rated: false
+    }
+  ];
+  return games;
 };
