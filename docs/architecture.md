@@ -9,9 +9,146 @@
 6. **No duplicate flows** or speculative subsystems
 7. **Docs must match actual code reality**
 
-## Target MVP Architecture
+## Actual MVP Architecture (PHASES A-D Complete)
 
-### Main Modules
+```
+App.tsx (View Router: ONBOARDING → GAME_LIST → GAME_DETAIL → REPLAY/RETRY)
+│
+├─ Validation Layer (Zod Contracts)
+│  ├─ schemas/gameSchemas.ts (ChessGame, GameMetadata, TimeControl validation)
+│  ├─ schemas/sessionSchemas.ts (CriticalMoment, ReplaySession, RetrySession validation)
+│  └─ schemas/commentarySchemas.ts (CoachCommentary, AIResponse validation)
+│
+├─ State Management Layer (React Hooks)
+│  ├─ usePersistence (localStorage + Zod validation)
+│  ├─ useGameLibrary (imports, filters, sorts games; manages import state)
+│  ├─ useReplaySession (read-only game stepping)
+│  └─ useRetrySession (interactive move validation, never crashes)
+│
+├─ Service Layer (Pure functions + API calls)
+│  ├─ services/lichessService (Lichess API, game fetching)
+│  ├─ services/gameAnalysis (critical moment detection)
+│  ├─ services/geminiService (optional AI explanations)
+│  └─ services/logger (for debugging)
+│
+└─ UI Layer (React Components)
+   ├─ ReplayMode (uses useReplaySession)
+   └─ RetryMode (uses useRetrySession)
+```
+
+### Data Flow
+```
+Lichess API → lichessService.fetchRecentGames()
+    ↓
+gameLibrary.importGames() [hook]
+    ↓         
+validateGameBatch() [Zod schema] ← validates before storage
+    ↓
+usePersistence.saveGames() [hook] → localStorage
+    ↓
+App.tsx: GAME_LIST view → gameLibrary.games
+    ↓
+User selects game:
+    gameLibrary.getGameById() → GAME_DETAIL view
+    ↓
+gameAnalysis.identifyCriticalMoments() → list of moments
+    ↓
+User selects REPLAY or RETRY:
+    REPLAY_MODE: useReplaySession → step through moves → Board display
+    RETRY_MODE: useRetrySession → validate moves → compare to original → show hints
+```
+
+### Type Safety Strategy
+- **Zod schemas** provide both TypeScript inference AND runtime validation
+- All **hook return values** are properly typed
+- **No `any` types** in validation or state management
+- Components catch errors at hook initialization (all validation happens at boundary)
+
+---
+
+## Implemented Hook Layer (PHASES A-D)
+
+### hooks/usePersistence
+**Responsibility**: Centralized localStorage access with Zod validation
+
+**API**:
+```typescript
+const {
+  loadGames,      // () => ChessGame[]
+  saveGames,      // (games: ChessGame[]) => void
+  addGames,       // (newGames: ChessGame[]) => void
+  loadSessions,   // () => ReviewedSession[]
+  saveSessions,   // (sessions: ReviewedSession[]) => void
+  addSession,     // (session: ReviewedSession) => void
+  clearAll,       // () => void
+  repairData,     // () => void
+  isHealthy,      // boolean
+} = usePersistence();
+```
+
+**Key Behavior**: Every load validates with Zod; every save re-validates before write. Graceful degradation on corruption.
+
+---
+
+### hooks/useGameLibrary
+**Responsibility**: Game import orchestration, filtering, sorting
+
+**API**:
+```typescript
+const {
+  games,              // ChessGame[]
+  gameCount,          // number
+  isLoading,          // boolean
+  error,              // string | null
+  importGames,        // (username: string, provider: 'lichess') => Promise<void>
+  getGameById,        // (id: string) => ChessGame | null
+} = useGameLibrary();
+```
+
+**Key Behavior**: Validates Lichess response with Zod. Deduplicates by ID. Returns pre-sorted games.
+
+---
+
+### hooks/useReplaySession
+**Responsibility**: Read-only game replay with immutable state
+
+**API**:
+```typescript
+const {
+  currentFen,         // string
+  currentMove,        // Move | null
+  isAtStart,          // boolean
+  isAtEnd,            // boolean
+  stepForward,        // () => void
+  stepBackward,       // () => void
+  jumpToMove,         // (index: number) => void
+} = useReplaySession();
+```
+
+**Key Behavior**: FEN recalculated on every step (never stored). Boundary checks prevent stepping past start/end.
+
+---
+
+### hooks/useRetrySession
+**Responsibility**: Interactive practice mode with graceful error handling
+
+**API**:
+```typescript
+const {
+  currentFen,         // string
+  legalMoves,         // string[]
+  isComplete,         // boolean
+  makeMove,           // (moveInput: string) => MoveResult { valid, feedback, isCorrect }
+  undoMove,           // () => boolean
+  getHint,            // () => Hint
+} = useRetrySession();
+```
+
+**Key Behavior**: **NEVER crashes on illegal move**. Always returns MoveResult with valid: false. Compares to original game continuation. Provides hints.
+
+---
+
+## Target MVP Architecture (Design Spec)
 
 #### 1. Game Library (`services/gameLibrary.ts`)
 **Purpose**: Fetch, parse, store, and query games

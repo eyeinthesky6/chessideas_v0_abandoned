@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { LinkedAccount, AccountProvider, ChessGame, TimeControl, CriticalMoment } from './types';
-import { fetchRecentGames, getDemoGames } from './services/lichessService';
 import { logEvent, getRecentLogs } from './services/logger';
 import { APP_NAME } from './constants';
 import { persistence } from './services/persistence';
 import { ReplayMode } from './components/ReplayMode';
 import { RetryMode } from './components/RetryMode';
 import { gameAnalysis } from './services/gameAnalysis';
+import { useGameLibrary } from './hooks/useGameLibrary';
+import { usePersistence } from './hooks/usePersistence';
+import { useReplaySession } from './hooks/useReplaySession';
+import { useRetrySession } from './hooks/useRetrySession';
 
 const Icons = {
   Brain: () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>,
@@ -20,10 +23,15 @@ enum View { ONBOARDING, GAME_LIST, GAME_DETAIL, REPLAY_MODE, RETRY_MODE, PROFILE
 interface ToastMessage { id: number; text: string; type: 'error' | 'success' | 'info'; }
 
 export default function App() {
-  // MVP State: simple and focused
+  // Hooks manage the core domain logic
+  const gameLibrary = useGameLibrary();
+  const persistenceHook = usePersistence();
+  const replaySession = useReplaySession();
+  const retrySession = useRetrySession();
+  
+  // MVP State: view, user, selection tracking
   const [view, setView] = useState<View>(View.ONBOARDING);
   const [user, setUser] = useState<LinkedAccount | null>(null);
-  const [games, setGames] = useState<ChessGame[]>([]);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [selectedMoment, setSelectedMoment] = useState<CriticalMoment | null>(null);
   const [loadingState, setLoadingState] = useState<{status: string, progress: number} | null>(null);
@@ -36,17 +44,15 @@ export default function App() {
       const loadedUser = persistence.loadUser();
       if (loadedUser) {
         setUser(loadedUser);
-        setGames(persistence.loadGames());
         setView(View.GAME_LIST);
       }
     } catch (e) { console.error('[App] Load error:', e); }
   }, []);
 
-  // Persist data when changed
+  // Persist user when changed
   useEffect(() => {
     if (user) persistence.saveUser(user);
-    if (games.length) persistence.saveGames(games);
-  }, [user, games]);
+  }, [user]);
 
   const showToast = (text: string, type: 'error' | 'success' | 'info' = 'info') => {
     const id = Date.now();
@@ -64,23 +70,18 @@ export default function App() {
   const handleImport = async (usernameInput: string, provider: AccountProvider) => {
     setLoadingState({ status: `Connecting to ${provider}...`, progress: 10 });
     try {
-      let newGames: ChessGame[] = [];
-      let isDemo = false;
+      // Use gameLibrary hook to import
+      await gameLibrary.importGames(usernameInput, provider);
 
-      if (usernameInput === 'demo') {
-        newGames = getDemoGames();
-        isDemo = true;
-      } else if (provider === 'lichess') {
-        newGames = await fetchRecentGames(usernameInput, 60);
-      } else {
-        showToast('Chess.com import coming in Phase 1', 'info');
+      setLoadingState({ status: `Imported ${gameLibrary.gameCount} games`, progress: 100 });
+
+      if (gameLibrary.error) {
+        showToast(gameLibrary.error, 'error');
         setLoadingState(null);
         return;
       }
 
-      setLoadingState({ status: `Imported ${newGames.length} games`, progress: 100 });
-
-      if (newGames.length === 0) {
+      if (gameLibrary.gameCount === 0) {
         setLoadingState(null);
         showToast(`No games found for ${usernameInput}`, 'error');
         return;
@@ -89,21 +90,17 @@ export default function App() {
       // Save user account
       const newUser: LinkedAccount = {
         provider,
-        username: isDemo ? 'Demo User' : usernameInput,
+        username: usernameInput === 'demo' ? 'Demo User' : usernameInput,
         status: 'active',
         lastSyncAt: Date.now()
       };
       setUser(newUser);
 
-      // Deduplicate and save games
-      const gameIds = new Set(games.map(g => g.id));
-      const uniqueNewGames = newGames.filter(g => !gameIds.has(g.id));
-      setGames(prev => [...prev, ...uniqueNewGames]);
-
       setLoadingState(null);
       setView(View.GAME_LIST);
     } catch (e: any) {
-      showToast(e.message || "Import failed", 'error');
+      console.error('[App] Import error:', e);
+      showToast(gameLibrary.error || e?.message || "Import failed", 'error');
       setLoadingState(null);
     }
   };
@@ -178,16 +175,16 @@ export default function App() {
         <div className="min-h-screen pb-20">
           <header className="p-6 border-b border-slate-800">
             <h1 className="text-3xl font-bold text-white mb-2">Your Games</h1>
-            <p className="text-slate-400">{games.length} games imported</p>
+            <p className="text-slate-400">{gameLibrary.gameCount} games imported</p>
           </header>
           <div className="p-6 space-y-3">
-            {games.length === 0 ? (
+            {gameLibrary.gameCount === 0 ? (
               <div className="text-center py-12">
                 <p className="text-slate-400 mb-4">No games yet. Import from Lichess!</p>
                 <button onClick={() => setView(View.ONBOARDING)} className="bg-cyan-500 hover:bg-cyan-400 text-white px-4 py-2 rounded-lg transition-all text-sm">Import Games</button>
               </div>
             ) : (
-              games.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(game => (
+              gameLibrary.games.map(game => (
                 <button
                   key={game.id}
                   onClick={() => { setSelectedGameId(game.id); setView(View.GAME_DETAIL); }}
@@ -214,7 +211,7 @@ export default function App() {
 
   // GAME_DETAIL VIEW
   if (view === View.GAME_DETAIL) {
-    const game = games.find(g => g.id === selectedGameId);
+    const game = gameLibrary.getGameById(selectedGameId || '');
     if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
     
     return (
@@ -259,7 +256,7 @@ export default function App() {
 
   // REPLAY_MODE VIEW
   if (view === View.REPLAY_MODE) {
-    const game = games.find(g => g.id === selectedGameId);
+    const game = gameLibrary.getGameById(selectedGameId || '');
     if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
     
     return (
@@ -274,7 +271,7 @@ export default function App() {
 
   // RETRY_MODE VIEW
   if (view === View.RETRY_MODE) {
-    const game = games.find(g => g.id === selectedGameId);
+    const game = gameLibrary.getGameById(selectedGameId || '');
     if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
     
     // If moment already selected, show RetryMode
