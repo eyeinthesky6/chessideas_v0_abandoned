@@ -23,6 +23,7 @@ export const CriticalMomentReasonSchema = z.enum([
   'tactical',
   'capture',
   'check',
+  'checkmate',
 ]);
 
 export type CriticalMomentReason = z.infer<typeof CriticalMomentReasonSchema>;
@@ -88,6 +89,8 @@ export const MoveResultSchema = z.object({
   valid: z.boolean(),
   feedback: z.string(),
   isCorrect: z.boolean(),
+  move: z.string().nullable(),
+  nextFen: z.string().nullable(),
 });
 
 export type MoveResult = z.infer<typeof MoveResultSchema>;
@@ -129,7 +132,7 @@ export type ReviewedSession = z.infer<typeof ReviewedSessionSchema>;
 /**
  * Safe parse critical moment
  */
-export function tryParseCriticalMoment(data: any): CriticalMoment | null {
+export function tryParseCriticalMoment(data: unknown): CriticalMoment | null {
   const result = CriticalMomentSchema.safeParse(data);
   if (!result.success) {
     console.warn('[SessionSchemas] Critical moment validation failed:', result.error.flatten());
@@ -141,7 +144,7 @@ export function tryParseCriticalMoment(data: any): CriticalMoment | null {
 /**
  * Validate and batch filter critical moments
  */
-export function validateMomentBatch(moments: any[]): CriticalMoment[] {
+export function validateMomentBatch(moments: unknown[]): CriticalMoment[] {
   return moments
     .map(m => tryParseCriticalMoment(m))
     .filter((m): m is CriticalMoment => m !== null);
@@ -150,7 +153,7 @@ export function validateMomentBatch(moments: any[]): CriticalMoment[] {
 /**
  * Safe parse replay session
  */
-export function tryParseReplaySession(data: any): ReplaySessionState | null {
+export function tryParseReplaySession(data: unknown): ReplaySessionState | null {
   const result = ReplaySessionStateSchema.safeParse(data);
   if (!result.success) {
     console.warn('[SessionSchemas] Replay session validation failed:', result.error.flatten());
@@ -162,7 +165,7 @@ export function tryParseReplaySession(data: any): ReplaySessionState | null {
 /**
  * Safe parse retry session
  */
-export function tryParseRetrySession(data: any): RetrySessionState | null {
+export function tryParseRetrySession(data: unknown): RetrySessionState | null {
   const result = RetrySessionStateSchema.safeParse(data);
   if (!result.success) {
     console.warn('[SessionSchemas] Retry session validation failed:', result.error.flatten());
@@ -174,7 +177,7 @@ export function tryParseRetrySession(data: any): RetrySessionState | null {
 /**
  * Safe parse reviewed session
  */
-export function tryParseReviewedSession(data: any): ReviewedSession | null {
+export function tryParseReviewedSession(data: unknown): ReviewedSession | null {
   const result = ReviewedSessionSchema.safeParse(data);
   if (!result.success) {
     console.warn('[SessionSchemas] Reviewed session validation failed:', result.error.flatten());
@@ -186,7 +189,7 @@ export function tryParseReviewedSession(data: any): ReviewedSession | null {
 /**
  * Validate batch of reviewed sessions
  */
-export function validateReviewedSessionBatch(sessions: any[]): ReviewedSession[] {
+export function validateReviewedSessionBatch(sessions: unknown[]): ReviewedSession[] {
   return sessions
     .map(s => tryParseReviewedSession(s))
     .filter((s): s is ReviewedSession => s !== null);

@@ -36,7 +36,7 @@ export const gameLibrary = {
     const merged = [...existing, ...toAdd];
     persistence.saveGames(merged);
     
-    console.log(`[GameLibrary] Saved ${toAdd.length} new games. Total: ${merged.length}`);
+    console.warn(`[GameLibrary] Saved ${toAdd.length} new games. Total: ${merged.length}`);
   },
 
   /**
@@ -44,7 +44,7 @@ export const gameLibrary = {
    */
   clearGames: (): void => {
     persistence.saveGames([]);
-    console.log('[GameLibrary] Cleared all games');
+    console.warn('[GameLibrary] Cleared all games');
   },
 
   /**

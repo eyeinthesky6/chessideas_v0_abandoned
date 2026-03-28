@@ -1,14 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ChessGame, ReviewedSession } from '../types';
 import {
-  ChessGameSchema,
   validateGameBatch,
-  tryParseChessGame,
 } from '../schemas/gameSchemas';
 import {
-  ReviewedSessionSchema,
   validateReviewedSessionBatch,
-  tryParseReviewedSession,
 } from '../schemas/sessionSchemas';
 
 /**
@@ -92,7 +88,7 @@ export function usePersistence(): UsePersistenceReturn {
       // Re-validate before saving
       const validated = validateGameBatch(games);
       localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(validated));
-      console.log(`[usePersistence] Saved ${validated.length} games`);
+      console.warn(`[usePersistence] Saved ${validated.length} games`);
     } catch (error) {
       console.error('[usePersistence] Error saving games:', error);
       setIsHealthy(false);
@@ -106,17 +102,17 @@ export function usePersistence(): UsePersistenceReturn {
     (newGames: ChessGame[]): void => {
       try {
         const existing = loadGames();
-        const existingIds = new Set(existing.map(g => g.id));
+        const existingIds = new Set(existing.map((g: ChessGame) => g.id));
         const toAdd = newGames.filter(g => !existingIds.has(g.id));
 
         if (toAdd.length === 0) {
-          console.log('[usePersistence] No new games to add (all duplicates)');
+          console.warn('[usePersistence] No new games to add (all duplicates)');
           return;
         }
 
         const merged = [...existing, ...toAdd];
         saveGames(merged);
-        console.log(`[usePersistence] Added ${toAdd.length} new games`);
+        console.warn(`[usePersistence] Added ${toAdd.length} new games`);
       } catch (error) {
         console.error('[usePersistence] Error adding games:', error);
       }
@@ -162,7 +158,7 @@ export function usePersistence(): UsePersistenceReturn {
       // Re-validate before saving
       const validated = validateReviewedSessionBatch(sessions);
       localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(validated));
-      console.log(`[usePersistence] Saved ${validated.length} sessions`);
+      console.warn(`[usePersistence] Saved ${validated.length} sessions`);
     } catch (error) {
       console.error('[usePersistence] Error saving sessions:', error);
       setIsHealthy(false);
@@ -178,7 +174,7 @@ export function usePersistence(): UsePersistenceReturn {
         const existing = loadSessions();
         const updated = [...existing, session];
         saveSessions(updated);
-        console.log('[usePersistence] Session recorded');
+        console.warn('[usePersistence] Session recorded');
       } catch (error) {
         console.error('[usePersistence] Error adding session:', error);
       }
@@ -194,7 +190,7 @@ export function usePersistence(): UsePersistenceReturn {
       localStorage.removeItem(STORAGE_KEYS.GAMES);
       localStorage.removeItem(STORAGE_KEYS.SESSIONS);
       localStorage.removeItem(STORAGE_KEYS.USER);
-      console.log('[usePersistence] All data cleared');
+      console.warn('[usePersistence] All data cleared');
       setIsHealthy(true);
     } catch (error) {
       console.error('[usePersistence] Error clearing data:', error);
@@ -206,7 +202,7 @@ export function usePersistence(): UsePersistenceReturn {
    */
   const repairData = useCallback((): void => {
     try {
-      console.log('[usePersistence] Attempting data repair...');
+      console.warn('[usePersistence] Attempting data repair...');
 
       // Reload and re-save (will filter invalid entries)
       const games = loadGames();
@@ -216,7 +212,7 @@ export function usePersistence(): UsePersistenceReturn {
       saveSessions(sessions);
 
       setIsHealthy(true);
-      console.log('[usePersistence] Data repair complete');
+      console.warn('[usePersistence] Data repair complete');
     } catch (error) {
       console.error('[usePersistence] Error during repair:', error);
       setIsHealthy(false);

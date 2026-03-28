@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { ChessGame, CriticalMoment } from '../types';
-import { replaySession } from '../services/replaySession';
+import React, { useEffect, useMemo } from 'react';
+import { ChessGame } from '../types';
+import { useReplaySession } from '../hooks/useReplaySession';
 import { gameAnalysis } from '../services/gameAnalysis';
 import { Board } from './Board';
 
@@ -11,29 +11,35 @@ interface ReplayModeProps {
 
 /**
  * ReplayMode Component
- * User steps through a game move-by-move with annotations
- * Shows critical moments and move analysis
+ * User steps through a game move-by-move with annotations.
+ * Uses useReplaySession hook as single source of truth for replay state.
  */
 export const ReplayMode: React.FC<ReplayModeProps> = ({ game, onBack }) => {
-  const [session, setSession] = useState<any>(null);
-  const [moments, setMoments] = useState<CriticalMoment[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Get critical moments for highlighting (computed from game analysis)
+  const moments = useMemo(() => gameAnalysis.identifyCriticalMoments(game), [game]);
+  
+  const {
+    session,
+    stepForward,
+    stepBackward,
+    currentFen,
+    currentMove,
+    isAtStart,
+    isAtEnd,
+    moveProgress,
+    startSession,
+    endSession,
+  } = useReplaySession();
 
+  // Initialize session on mount, cleanup on unmount
   useEffect(() => {
-    // Initialize session
-    const s = replaySession.createSession(game);
-    if (s) {
-      setSession(s);
-    }
+    startSession(game);
+    return () => {
+      endSession();
+    };
+  }, [game, startSession, endSession]);
 
-    // Identify critical moments
-    const m = gameAnalysis.identifyCriticalMoments(game);
-    setMoments(m);
-
-    setLoading(false);
-  }, [game]);
-
-  if (loading || !session) {
+  if (!session) {
     return (
       <div className="flex items-center justify-center h-screen bg-gradient-to-br from-slate-950 to-slate-900">
         <div className="text-cyan-400 text-xl">Loading replay...</div>
@@ -41,14 +47,7 @@ export const ReplayMode: React.FC<ReplayModeProps> = ({ game, onBack }) => {
     );
   }
 
-  const currentFen = replaySession.getCurrentFen(session);
-  const currentMove = replaySession.getCurrentMove(session);
-  const progress = replaySession.getProgress(session);
-  const isAtEnd = replaySession.isAtEnd(session);
-  const isAtStart = replaySession.isAtStart(session);
-
-  const currentMomentId = session.criticalMomentId;
-  const highlightedMoments = moments.filter(m => m.moveNumber === progress.current);
+  const highlightedMoments = moments.filter(m => m.moveNumber === moveProgress.current);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 to-slate-900 p-6">
@@ -95,14 +94,14 @@ export const ReplayMode: React.FC<ReplayModeProps> = ({ game, onBack }) => {
             <div className="bg-slate-800 rounded-lg p-4">
               <h3 className="text-cyan-400 font-semibold mb-2">Progress</h3>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-white font-bold">{progress.current}</span>
+                <span className="text-white font-bold">{moveProgress.current}</span>
                 <span className="text-gray-400">/</span>
-                <span className="text-white">{progress.total}</span>
+                <span className="text-white">{moveProgress.total}</span>
               </div>
               <div className="w-full bg-slate-700 rounded-full h-2">
                 <div
                   className="bg-cyan-500 h-2 rounded-full transition-all"
-                  style={{ width: `${(progress.current / progress.total) * 100}%` }}
+                  style={{ width: `${(moveProgress.current / moveProgress.total) * 100}%` }}
                 />
               </div>
             </div>
@@ -124,14 +123,14 @@ export const ReplayMode: React.FC<ReplayModeProps> = ({ game, onBack }) => {
             <div className="bg-slate-800 rounded-lg p-4 space-y-3">
               <div className="flex gap-2">
                 <button
-                  onClick={() => replaySession.stepBackward(session)}
+                  onClick={stepBackward}
                   disabled={isAtStart}
                   className="flex-1 px-4 py-2 bg-slate-600 hover:bg-slate-500 disabled:bg-slate-700 disabled:text-gray-500 rounded text-white transition"
                 >
                   ← Prev
                 </button>
                 <button
-                  onClick={() => replaySession.stepForward(session)}
+                  onClick={stepForward}
                   disabled={isAtEnd}
                   className="flex-1 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-gray-500 rounded text-white transition"
                 >
@@ -139,7 +138,7 @@ export const ReplayMode: React.FC<ReplayModeProps> = ({ game, onBack }) => {
                 </button>
               </div>
               <p className="text-xs text-gray-400 text-center">
-                {isAtEnd ? 'End of game' : isAtStart ? 'Start of game' : `Move ${progress.current}/${progress.total}`}
+                {isAtEnd ? 'End of game' : isAtStart ? 'Start of game' : `Move ${moveProgress.current}/${moveProgress.total}`}
               </p>
             </div>
           </div>
@@ -163,7 +162,7 @@ export const ReplayMode: React.FC<ReplayModeProps> = ({ game, onBack }) => {
             </div>
             <div>
               <p className="text-gray-400">Total Moves</p>
-              <p className="text-white">{progress.total}</p>
+              <p className="text-white">{moveProgress.total}</p>
             </div>
           </div>
         </div>

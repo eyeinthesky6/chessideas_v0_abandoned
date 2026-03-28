@@ -41,7 +41,7 @@ export type AIResponse = z.infer<typeof AIResponseSchema>;
 /**
  * Safe parse coach commentary
  */
-export function tryParseCoachCommentary(data: any): CoachCommentary | null {
+export function tryParseCoachCommentary(data: unknown): CoachCommentary | null {
   const result = CoachCommentarySchema.safeParse(data);
   if (!result.success) {
     console.warn('[CommentarySchemas] Commentary validation failed:', result.error.flatten());
@@ -53,7 +53,7 @@ export function tryParseCoachCommentary(data: any): CoachCommentary | null {
 /**
  * Safe parse AI response
  */
-export function tryParseAIResponse(data: any): AIResponse | null {
+export function tryParseAIResponse(data: unknown): AIResponse | null {
   const result = AIResponseSchema.safeParse(data);
   if (!result.success) {
     console.warn('[CommentarySchemas] AI response validation failed:', result.error.flatten());

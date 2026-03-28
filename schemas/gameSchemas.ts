@@ -51,25 +51,26 @@ export type ChessGame = z.infer<typeof ChessGameSchema>;
 /**
  * Parse and validate a Lichess API response game before storing
  */
-export function validateLichessGame(data: any): ChessGame | null {
+export function validateLichessGame(data: unknown): ChessGame | null {
   try {
+    const gameData = data as Record<string, unknown>;
     const normalized = {
-      id: data.id || '',
-      white: data.players?.white?.user?.name || 'Anonymous',
-      black: data.players?.black?.user?.name || 'Anonymous',
-      pgn: data.pgn || '',
-      date: data.createdAt ? new Date(data.createdAt).toISOString() : new Date().toISOString(),
-      result: data.winner ? (data.winner === 'white' ? '1-0' : '0-1') : '1/2-1/2',
+      id: (gameData.id as string) || '',
+      white: (((gameData.players as any)?.white?.user?.name) as string) || 'Anonymous',
+      black: (((gameData.players as any)?.black?.user?.name) as string) || 'Anonymous',
+      pgn: (gameData.pgn as string) || '',
+      date: gameData.createdAt ? new Date(gameData.createdAt as string).toISOString() : new Date().toISOString(),
+      result: gameData.winner ? (gameData.winner === 'white' ? '1-0' : '0-1') : '1/2-1/2',
       source: 'lichess' as const,
-      timeControl: data.speed || 'unknown',
-      rated: data.rated || false,
+      timeControl: (gameData.speed as string) || 'unknown',
+      rated: (gameData.rated as boolean) || false,
     };
 
     const validated = ChessGameSchema.parse(normalized);
     return validated;
   } catch (error) {
     if (error instanceof z.ZodError) {
-      console.error('[GameSchemas] Lichess game validation failed:', error.errors);
+      console.error('[GameSchemas] Lichess game validation failed:', error.issues);
     } else {
       console.error('[GameSchemas] Lichess game parsing failed:', error);
     }
@@ -80,7 +81,7 @@ export function validateLichessGame(data: any): ChessGame | null {
 /**
  * Safe parse: returns null on validation failure instead of throwing
  */
-export function tryParseChessGame(data: any): ChessGame | null {
+export function tryParseChessGame(data: unknown): ChessGame | null {
   const result = ChessGameSchema.safeParse(data);
   if (!result.success) {
     console.warn('[GameSchemas] Game validation failed:', result.error.flatten());
@@ -92,7 +93,7 @@ export function tryParseChessGame(data: any): ChessGame | null {
 /**
  * Validate a batch of games, filtering out invalid entries
  */
-export function validateGameBatch(games: any[]): ChessGame[] {
+export function validateGameBatch(games: unknown[]): ChessGame[] {
   return games
     .map(validateLichessGame)
     .filter((g): g is ChessGame => g !== null);

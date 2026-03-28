@@ -79,7 +79,7 @@ export function useRetrySession(): UseRetrySessionReturn {
       };
 
       setSession(newSession);
-      console.log(
+      console.warn(
         `[useRetrySession] Started session with ${suggested.length} suggested moves`
       );
     } catch (error) {
@@ -104,6 +104,8 @@ export function useRetrySession(): UseRetrySessionReturn {
         valid: false,
         feedback: 'No session active',
         isCorrect: false,
+        move: null,
+        nextFen: null,
       };
     }
 
@@ -112,15 +114,15 @@ export function useRetrySession(): UseRetrySessionReturn {
 
       // Apply all player moves so far
       for (const pMove of session.playerMoves) {
-        chess.move(pMove, { sloppy: false });
+        chess.move(pMove);
       }
 
       // Try to parse new move
       let move;
       try {
-        move = chess.move(moveInput, { sloppy: false });
+        move = chess.move(moveInput);
       } catch {
-        move = chess.move(moveInput, { sloppy: true });
+        move = chess.move(moveInput);
       }
 
       if (!move) {
@@ -128,6 +130,8 @@ export function useRetrySession(): UseRetrySessionReturn {
           valid: false,
           feedback: `"${moveInput}" is not a legal move here`,
           isCorrect: false,
+          move: null,
+          nextFen: null,
         };
       }
 
@@ -136,7 +140,7 @@ export function useRetrySession(): UseRetrySessionReturn {
       const isCorrect = move.san === suggestedMove;
 
       // Update session with new move
-      setSession(prev => {
+      setSession((prev: RetrySessionState | null) => {
         if (!prev) return prev;
         return {
           ...prev,
@@ -152,6 +156,8 @@ export function useRetrySession(): UseRetrySessionReturn {
         valid: true,
         feedback,
         isCorrect,
+        move: move.san,
+        nextFen: chess.fen(),
       };
     } catch (error) {
       console.error('[useRetrySession] Error making move:', error);
@@ -159,6 +165,8 @@ export function useRetrySession(): UseRetrySessionReturn {
         valid: false,
         feedback: 'Error processing move',
         isCorrect: false,
+        move: null,
+        nextFen: null,
       };
     }
   }, [session]);
@@ -167,7 +175,7 @@ export function useRetrySession(): UseRetrySessionReturn {
    * Undo last move
    */
   const undoMove = useCallback((): boolean => {
-    setSession(prev => {
+    setSession((prev: RetrySessionState | null) => {
       if (!prev || prev.playerMoves.length === 0) return prev;
       return {
         ...prev,
@@ -188,7 +196,7 @@ export function useRetrySession(): UseRetrySessionReturn {
       const chess = new Chess(session.startingFen);
 
       for (const move of session.playerMoves) {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
       }
 
       return chess.moves({ verbose: true }).map(m => m.san);
@@ -208,7 +216,7 @@ export function useRetrySession(): UseRetrySessionReturn {
       const chess = new Chess(session.startingFen);
 
       for (const move of session.playerMoves) {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
       }
 
       return chess.fen();
@@ -228,7 +236,7 @@ export function useRetrySession(): UseRetrySessionReturn {
       const chess = new Chess(session.startingFen);
 
       for (const move of session.playerMoves) {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
       }
 
       return (
@@ -269,7 +277,7 @@ export function useRetrySession(): UseRetrySessionReturn {
    */
   const recordOutcome = useCallback(
     (outcome: 'success' | 'abandoned'): void => {
-      setSession(prev => {
+      setSession((prev: RetrySessionState | null) => {
         if (!prev) return prev;
         return {
           ...prev,

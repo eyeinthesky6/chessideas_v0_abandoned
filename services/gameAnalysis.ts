@@ -7,8 +7,6 @@ import { Chess } from 'chess.js';
  * in games using evaluation swings and position complexity
  */
 
-const chess = new Chess();
-
 /**
  * Simplified evaluation swing detection
  * Identifies moves where evaluation changed significantly
@@ -55,7 +53,7 @@ export const gameAnalysis = {
 
       // Re-play game and identify important moves
       for (const move of moves) {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
 
         // Check if move gives check (attacking)
         if (move.flags.includes('c')) {
@@ -91,7 +89,7 @@ export const gameAnalysis = {
       moveIndex = 0;
 
       for (const move of moves) {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
 
         if (importantIndices.has(moveIndex) && moments.length < 5) {
           const moment: CriticalMoment = {
@@ -109,7 +107,7 @@ export const gameAnalysis = {
         moveIndex++;
       }
 
-      console.log(`[GameAnalysis] Found ${moments.length} critical moments in game ${game.id}`);
+      console.warn(`[GameAnalysis] Found ${moments.length} critical moments in game ${game.id}`);
       return moments;
     } catch (error) {
       console.error('[GameAnalysis] Error analyzing game:', error);
@@ -134,7 +132,7 @@ export const gameAnalysis = {
 
       chess.reset();
       for (let i = 0; i < moveNumber; i++) {
-        chess.move(moves[i], { sloppy: false });
+        chess.move(moves[i]);
       }
 
       return {
@@ -151,19 +149,19 @@ export const gameAnalysis = {
 /**
  * Helper: Reason for a move being critical
  */
-function getReasonForMove(move: any, index: number, totalMoves: number): string {
-  if (move.flags.includes('c')) return 'Capture';
-  if (move.flags.includes('+')) return 'Check';
-  if (move.flags.includes('#')) return 'Checkmate';
-  if (index < 15) return 'Opening';
-  if (index > totalMoves * 0.7) return 'Endgame';
-  return 'Tactical';
+function getReasonForMove(move: { flags: string; san: string }, index: number, totalMoves: number): 'eval_swing' | 'missed_tactic' | 'positional_mistake' | 'time_trouble' | 'opening' | 'endgame' | 'tactical' | 'capture' | 'check' | 'checkmate' {
+  if (move.flags.includes('c')) return 'capture';
+  if (move.flags.includes('+')) return 'check';
+  if (move.flags.includes('#')) return 'checkmate';
+  if (index < 15) return 'opening';
+  if (index > totalMoves * 0.7) return 'endgame';
+  return 'tactical';
 }
 
 /**
  * Helper: Consequence of a move
  */
-function getConsequenceDescription(move: any, index: number, totalMoves: number): string {
+function getConsequenceDescription(move: { flags: string; to: string }, index: number, totalMoves: number): string {
   if (move.flags.includes('#')) {
     return 'Game-ending checkmate';
   }

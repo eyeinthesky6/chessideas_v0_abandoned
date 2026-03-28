@@ -1,5 +1,5 @@
 {
   "name": "Chessideas",
-  "description": "A focused chess training app that converts your Lichess games into spaced-repetition drills with an AI Coach.",
+  "description": "A chess training app that helps you review your games, identify critical moments, and practice from key positions.",
   "requestFramePermissions": []
 }

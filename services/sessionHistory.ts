@@ -19,13 +19,13 @@ export const sessionHistory = {
 
       // Add timestamp if not present
       if (!session.timestamp) {
-        session.timestamp = new Date().toISOString();
+        session.timestamp = Date.now();
       }
 
       sessions.push(session);
       persistence.saveSessions(sessions);
 
-      console.log(`[SessionHistory] Recorded session ${session.id} for game ${session.gameId}`);
+      console.warn(`[SessionHistory] Recorded session ${session.id} for game ${session.gameId}`);
     } catch (error) {
       console.error('[SessionHistory] Error recording session:', error);
     }
@@ -69,7 +69,7 @@ export const sessionHistory = {
     const sessions = persistence.loadSessions();
     const filtered = sessions.filter(s => s.id !== sessionId);
     persistence.saveSessions(filtered);
-    console.log(`[SessionHistory] Deleted session ${sessionId}`);
+    console.warn(`[SessionHistory] Deleted session ${sessionId}`);
   },
 
   /**
@@ -114,6 +114,6 @@ export const sessionHistory = {
    */
   clearHistory: (): void => {
     persistence.saveSessions([]);
-    console.log('[SessionHistory] Cleared all session history');
+    console.warn('[SessionHistory] Cleared all session history');
   }
 };

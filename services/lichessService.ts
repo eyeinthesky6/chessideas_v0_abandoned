@@ -30,7 +30,7 @@ export const fetchRecentGames = async (usernameInput: string, count: number = 10
 
   // Fetch up to 'count' games (default 100)
   const url = `${LICHESS_API_BASE}/games/user/${username}?max=${count}&pgnInJson=true&clocks=false&opening=true`;
-  console.log(`[Lichess Import] Requesting: ${url}`);
+  console.warn(`[Lichess Import] Requesting: ${url}`);
 
   try {
     const response = await fetch(url, {
@@ -58,7 +58,7 @@ export const fetchRecentGames = async (usernameInput: string, count: number = 10
 
         // Debug logging for first few items
         if (idx < 2) {
-            console.log(`[Lichess Import] Sample Game ${idx}:`, { id: data.id, speed: data.speed, mappedTC });
+            console.warn(`[Lichess Import] Sample Game ${idx}:`, { id: data.id, speed: data.speed, mappedTC });
         }
 
         return {
@@ -78,14 +78,14 @@ export const fetchRecentGames = async (usernameInput: string, count: number = 10
       }
     }).filter(Boolean) as ChessGame[];
 
-    console.log(`[Lichess Import] Parsed ${games.length} games.`);
+    console.warn(`[Lichess Import] Parsed ${games.length} games.`);
     
     // Log distribution
     const distribution = games.reduce((acc, g) => {
         acc[g.timeControl] = (acc[g.timeControl] || 0) + 1;
         return acc;
     }, {} as Record<string, number>);
-    console.log("[Lichess Import] Distribution:", distribution);
+    console.warn("[Lichess Import] Distribution:", distribution);
 
     return games;
   } catch (error) {

@@ -1,9 +1,13 @@
 
-// MVP Core Types
+// Import schema-backed types for core domain entities  
+export type { TimeControl, ChessGame } from './schemas/gameSchemas';
+export type { CriticalMoment } from './schemas/sessionSchemas';
+export type { ReplaySessionState, RetrySessionState, ReviewedSession, MoveWithCommentary, MoveResult, Hint } from './schemas/sessionSchemas';
 
+// Re-export AccountProvider locally to avoid circular imports
 export type AccountProvider = 'lichess' | 'chesscom';
-export type TimeControl = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'daily' | 'unknown';
 
+// UI-only types (not backed by schemas)
 export interface LinkedAccount {
   provider: AccountProvider;
   username: string;
@@ -11,71 +15,20 @@ export interface LinkedAccount {
   status: 'active' | 'error' | 'pending';
 }
 
-export interface ChessGame {
-  id: string;
-  white: string;
-  black: string;
-  pgn: string;
-  date: string;
-  result: string;
-  source: AccountProvider;
-  timeControl: TimeControl;
-  rated: boolean;
+// View state enums (UI-only)
+export enum View {
+  ONBOARDING = 'ONBOARDING',
+  GAME_LIST = 'GAME_LIST', 
+  GAME_DETAIL = 'GAME_DETAIL',
+  REPLAY_MODE = 'REPLAY_MODE',
+  RETRY_MODE = 'RETRY_MODE',
+  PROFILE = 'PROFILE'
 }
 
-export interface CriticalMoment {
-  id: string;
-  gameId: string;
-  moveNumber: number;
-  fen: string;
-  reason: 'eval_swing' | 'missed_tactic' | 'positional_mistake' | 'time_trouble';
-  description: string;
-  consequence: string;
-}
-
-export interface ReviewedSession {
-  id: string;
-  gameId: string;
-  criticalMomentId?: string;
-  mode: 'replay' | 'retry';
-  timestamp: number;
-  durationMs: number;
-  playerMoves?: string[];
-  outcome?: 'success' | 'abandoned';
-}
-
-export interface ReplaySessionState {
-  id: string;
-  gameId: string;
-  currentMoveIndex: number;
-  moves: MoveWithCommentary[];
-  criticalMomentId?: string;
-}
-
-export interface MoveWithCommentary {
-  san: string;
-  fen: string;
-  commentary?: string;
-}
-
-export interface RetrySessionState {
-  id: string;
-  gameId: string;
-  criticalMomentId: string;
-  startingFen: string;
-  playerMoves: string[];
-  outcome: 'pending' | 'success' | 'abandoned';
-  suggestedContinuation: string[];
-}
-
-export interface MoveResult {
-  valid: boolean;
-  feedback: string;
-  isCorrect: boolean;
-}
-
-export interface Hint {
+// Toast notifications (UI-only)
+export interface ToastMessage {
+  id: number;
   text: string;
-  nextMove: string;
+  type: 'error' | 'success' | 'info';
 }
 

@@ -450,7 +450,6 @@ npm run preview  # Serve production build
 ```
 
 ## NOTES
-- Set GEMINI_API_KEY in .env.local for AI features
 - No testing/linting frameworks configured yet
 - Demo mode available with username 'demo'
 - Chess.js library for game logic, react-chessboard for UI

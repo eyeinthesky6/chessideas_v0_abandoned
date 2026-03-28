@@ -3,17 +3,6 @@ import { Drill, CoachResponse } from '../types';
 
 let ai: GoogleGenAI | null = null;
 
-const getAI = () => {
-  if (!ai) {
-    const apiKey = process.env.API_KEY || '';
-    if (!apiKey) {
-      throw new Error("API Key missing");
-    }
-    ai = new GoogleGenAI({ apiKey });
-  }
-  return ai;
-};
-
 export const generateCoachResponse = async (
    drill: Drill,
    userMoveSan: string,

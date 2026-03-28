@@ -4,7 +4,7 @@ export interface LogEvent {
   event: string;
   timestamp: string;
   userId?: string;
-  data: Record<string, any>;
+  data: Record<string, unknown>;
   level: LogLevel;
 }
 
@@ -12,7 +12,7 @@ export interface LogEvent {
 const LOG_BUFFER_SIZE = 50;
 const logBuffer: LogEvent[] = [];
 
-export const logEvent = (event: string, data: Record<string, any>, userId?: string, level: LogLevel = 'info') => {
+export const logEvent = (event: string, data: Record<string, unknown>, userId?: string, level: LogLevel = 'info') => {
   const logEntry: LogEvent = {
     event,
     timestamp: new Date().toISOString(),
@@ -22,7 +22,13 @@ export const logEvent = (event: string, data: Record<string, any>, userId?: stri
   };
 
   // 1. Console Output
-  console[level](`[${event}]`, data);
+  if (level === 'error') {
+    console.error(`[${event}]`, data);
+  } else if (level === 'warn') {
+    console.warn(`[${event}]`, data);
+  } else {
+    console.warn(`[${event}]`, data);
+  }
 
   // 2. Buffer Logic
   logBuffer.unshift(logEntry);

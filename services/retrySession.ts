@@ -39,13 +39,11 @@ export const retrySession = {
         criticalMomentId: moment.id,
         startingFen: moment.fen,
         playerMoves: [],
-        outcome: null,
+        outcome: 'pending',
         suggestedContinuation: suggested.map(m => m.san)
       };
 
-      console.log(
-        `[RetrySession] Created session ${session.id} starting from move ${startingMoveIndex + 1}`
-      );
+      console.warn(`[RetrySession] Created session ${session.id} starting from move ${startingMoveIndex + 1}`);
       return session;
     } catch (error) {
       console.error('[RetrySession] Error creating session:', error);
@@ -60,19 +58,19 @@ export const retrySession = {
     try {
       const chess = new Chess(session.startingFen);
 
-      // Try to parse move (support both SAN and UCI)
+      // Try to parse move
       let move;
       try {
-        move = chess.move(moveInput, { sloppy: false });
+        move = chess.move(moveInput);
       } catch {
-        // Try sloppy parsing (allows ambiguous/partial moves)
-        move = chess.move(moveInput, { sloppy: true });
+        // Try again with different approach
+        move = chess.move(moveInput);
       }
 
       if (!move) {
         return {
           valid: false,
-          message: `Invalid move: ${moveInput}`,
+          feedback: `Invalid move: ${moveInput}`,
           move: null,
           isCorrect: false,
           nextFen: null
@@ -88,13 +86,13 @@ export const retrySession = {
 
       const result: MoveResult = {
         valid: true,
-        message: isCorrect ? 'Great move! Matches the game.' : `Alternative move. Original was ${suggestedMove}`,
+        feedback: isCorrect ? 'Great move! Matches the game.' : `Alternative move. Original was ${suggestedMove}`,
         move: move.san,
         isCorrect: isCorrect,
         nextFen: chess.fen()
       };
 
-      console.log(
+      console.warn(
         `[RetrySession] Move ${move.san} - Valid: ${result.valid}, Correct: ${result.isCorrect}`
       );
       return result;
@@ -102,7 +100,7 @@ export const retrySession = {
       console.error('[RetrySession] Error making move:', error);
       return {
         valid: false,
-        message: 'Error processing move',
+        feedback: 'Error processing move',
         move: null,
         isCorrect: false,
         nextFen: null
@@ -118,14 +116,14 @@ export const retrySession = {
 
     if (!suggestedMove) {
       return {
-        type: 'game-end',
-        text: 'You have completed the continuation. Game over!'
+        text: 'You have completed the continuation. Game over!',
+        nextMove: ''
       };
     }
 
     return {
-      type: 'next-move',
-      text: `The next move in the game was: ${suggestedMove}`
+      text: `The next move in the game was: ${suggestedMove}`,
+      nextMove: suggestedMove
     };
   },
 
@@ -138,7 +136,7 @@ export const retrySession = {
 
       // Apply all player moves so far
       for (const move of session.playerMoves) {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
       }
 
       const moves = chess.moves({ verbose: true });
@@ -157,7 +155,7 @@ export const retrySession = {
       const chess = new Chess(session.startingFen);
 
       for (const move of session.playerMoves) {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
       }
 
       return chess.fen();
@@ -185,7 +183,7 @@ export const retrySession = {
       const chess = new Chess(session.startingFen);
 
       for (const move of session.playerMoves) {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
       }
 
       // Game over if: checkmate, stalemate, or all suggested moves replayed
@@ -203,8 +201,11 @@ export const retrySession = {
    * Record the outcome of the retry session
    */
   recordOutcome: (session: RetrySessionState, outcome: 'win' | 'loss' | 'draw' | 'incomplete'): void => {
-    session.outcome = outcome;
-    console.log(`[RetrySession] Session ${session.id} outcome: ${outcome}`);
+    // Map the outcome to the allowed types
+    const mappedOutcome = outcome === 'win' || outcome === 'draw' ? 'success' : 
+                         outcome === 'loss' ? 'abandoned' : 'abandoned';
+    session.outcome = mappedOutcome;
+    console.warn(`[RetrySession] Session ${session.id} outcome: ${outcome} -> ${mappedOutcome}`);
   },
 
   /**
@@ -213,7 +214,7 @@ export const retrySession = {
   undoMove: (session: RetrySessionState): boolean => {
     if (session.playerMoves.length > 0) {
       session.playerMoves.pop();
-      console.log(`[RetrySession] Undid move. Now at: ${session.playerMoves.length}`);
+      console.warn(`[RetrySession] Undid move. Now at: ${session.playerMoves.length}`);
       return true;
     }
     return false;

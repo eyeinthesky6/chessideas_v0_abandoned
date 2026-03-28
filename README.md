@@ -111,7 +111,6 @@ See [docs/architecture.md](./docs/architecture.md) for full system diagram and m
 - **UI Board**: react-chessboard
 - **Build**: Vite 7
 - **API Integration**: Lichess public API
-- **Optional AI**: Google Gemini API (for explanations)
 - **Data**: Browser localStorage (MVP only)
 
 ---
@@ -122,21 +121,12 @@ See [docs/architecture.md](./docs/architecture.md) for full system diagram and m
 chessideas/
 ├── components/         # React UI components
 │   ├── Board.tsx                      # Chess board display
-│   ├── Dashboard.tsx → GameList       # Game library view
-│   ├── DrillPlayer.tsx (archive)      # Drill UI [archive for Phase 1+]
-│   ├── ReplayMode.tsx                 # NEW: Replay interaction
-│   └── RetryMode.tsx                  # NEW: Retry interaction
+│   ├── ReplayMode.tsx                 # Game replay interaction
+│   └── RetryMode.tsx                  # Game retry interaction
 ├── services/           # Business logic
-│   ├── gameLibrary.ts                 # NEW: Fetch/store games
-│   ├── gameAnalysis.ts                # NEW: Identify moments
-│   ├── replaySession.ts               # NEW: Replay logic
-│   ├── retrySession.ts                # NEW: Retry logic
-│   ├── sessionHistory.ts              # NEW: Track sessions
+│   ├── gameAnalysis.ts                # Identify critical moments
 │   ├── persistence.ts                 # Safe localStorage
 │   ├── lichessService.ts              # Lichess API
-│   ├── geminiService.ts               # AI explanations (optional)
-│   ├── analysisService.ts (archive)   # Drill generation [archive]
-│   ├── scheduler.ts (archive)         # SM-2 scheduling [archive]
 │   └── logger.ts                      # Event logging
 ├── docs/
 │   ├── mvp-scope.md                   # MVP definition
@@ -162,9 +152,6 @@ chessideas/
 Create `.env.local` in the project root:
 
 ```env
-# Google Gemini API key (optional for AI explanations)
-VITE_GEMINI_API_KEY=your_key_here
-
 # Lichess API (public, no key needed)
 # Requests use standard CORS fetch
 ```
@@ -225,7 +212,7 @@ VITE_GEMINI_API_KEY=your_key_here
 ### Phase 2: Player Analytics & Parent View
 - Pattern analysis across games
 - Parent progress tracking
-- Smart drill suggestions
+- Smart training suggestions
 - Coach notes
 
 ### Phase 3: OCR & Tournament Tools
@@ -318,7 +305,6 @@ MIT (or Apache 2.0—TBD)
 - **chess.js** for PGN parsing and game logic
 - **react-chessboard** for the board UI
 - **Lichess** for the open API
-- **Google Gemini** for optional AI explanations
 - Classic games from chess history (Anderssen, Morphy, Fischer, Kasparov)
 
 ---

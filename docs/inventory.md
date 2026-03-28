@@ -7,11 +7,14 @@ This document lists every major file in the repo and what it currently does. Use
 | File | Current Purpose | Status for MVP |
 |------|-----------------|----------------|
 | `App.tsx` | Main router; handles view state (ONBOARDING → GAME_LIST → GAME_DETAIL → REPLAY/RETRY); uses hooks for state management; orchestrates game imports | **Complete**: Refactored to game review flow; uses useGameLibrary, usePersistence, useReplaySession, useRetrySession |
-| `types.ts` | Type definitions: Theme, TrainingMode, SkillState, UserProfile, ChessGame, Drill, DrillSchedule, CoachResponse, etc. | **Keep + Update**: Remove drill-specific types, add ReviewedSession, CriticalMoment types |
+| `types.ts` | Schema-backed type imports + UI-only types (LinkedAccount, View, ToastMessage) | **Updated**: Now imports core types from schemas; keeps only UI-specific types |
 | `constants.ts` | APP_NAME, THEME_COLORS, demo PGNs (Anderssen, Morphy, Fischer, Kasparov), schedule settings | **Keep**: Keep demo PGNs, colors; remove drill-specific settings |
 | `index.tsx` | React root, renders App into DOM | **Keep**: No changes |
-| `index.html` | HTML entry point | **Keep**: No changes |
-| `package.json` | Dependencies (React, chess.js, react-chessboard, Tailwind, TypeScript, Vite, Gemini) | **Keep**: No changes for MVP |
+| `index.html` | HTML entry point | **Updated**: Removed Tailwind CDN; now uses proper Tailwind build setup |
+| `tailwind.config.js` | Tailwind CSS configuration | **New**: Proper Tailwind setup replacing CDN |
+| `postcss.config.js` | PostCSS configuration for Tailwind | **New**: Required for Tailwind processing |
+| `src/index.css` | Main CSS file with Tailwind directives | **New**: Imports Tailwind base/components/utilities |
+| `package.json` | Dependencies (React, chess.js, react-chessboard, Tailwind, TypeScript, Vite) | **Updated**: Removed @google/genai dependency during cleanup |
 | `tsconfig.json` | TypeScript config | **Keep**: No changes |
 | `vite.config.ts` | Vite build config | **Keep**: No changes |
 | `eslint.config.js` | ESLint rules | **Keep**: No changes |
@@ -59,7 +62,7 @@ This document lists every major file in the repo and what it currently does. Use
 | `services/scheduler.ts` | SM-2 spaced repetition scheduler; maps outcomes to grades; calculates next review date and ease factor | **Archive**: Saved for Phase 1+ (not MVP); might reuse in Phase 2 for analytics |
 | `services/skillService.ts` | Creates initial skill profile; updates mastery/confidence/streak based on drill outcome | **Archive**: Not needed for MVP; consider for Phase 2 analytics |
 | `services/learningLoop.ts` | Evaluates drill attempts; maps outcomes to skill deltas; decides if theme should be locked (tilt prevention) | **Archive**: Not needed for MVP |
-| `services/geminiService.ts` | Calls Gemini API to generate CoachResponse (observation, explanation, ruleOfThumb, verdict); optional graceful fallback for commentary | **Keep + Adapt**: Used for optional AI explanations in replay/retry modes; optional, graceful fallback to default commentary |
+| `services/geminiService.ts` | Calls Gemini API to generate CoachResponse (observation, explanation, ruleOfThumb, verdict); optional graceful fallback for commentary | **Archived**: Moved to archive/experimental/ - not used in MVP game review flow |
 | `services/persistence.ts` | Safe localStorage wrapper; loads/saves user profile, games, drills, schedules; clears all; now wrapped by usePersistence hook | **Keep**: Unchanged; usePersistence hook adds Zod validation layer |
 | `services/lichessService.ts` | Fetches user's recent games from Lichess API; normalizes speed to TimeControl; handles errors, rate limits, 404s | **Keep**: Reused by useGameLibrary hook; no changes needed |
 | `services/chesscomService.ts` | Fetches user's games from Chess.com API; normalizes format to ChessGame. | **Archive**: Not MVP; save for Phase 1; blocked by scope rules |

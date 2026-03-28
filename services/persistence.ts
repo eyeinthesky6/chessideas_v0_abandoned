@@ -12,7 +12,7 @@ const safeParse = <T>(key: string, fallback: T): T => {
     return item ? JSON.parse(item) : fallback;
   } catch (e) {
     console.warn(`[Persistence] Failed to parse ${key}`, e);
-    try { localStorage.removeItem(key); } catch (err) {}
+    try { localStorage.removeItem(key); } catch {}
     return fallback;
   }
 };

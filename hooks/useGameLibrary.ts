@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { ChessGame, TimeControl } from '../types';
 import { fetchRecentGames, getDemoGames } from '../services/lichessService';
-import { validateLichessGame, validateGameBatch, ChessGameSchema } from '../schemas/gameSchemas';
+import { validateGameBatch } from '../schemas/gameSchemas';
 import { usePersistence } from './usePersistence';
 
 /**
@@ -57,7 +57,7 @@ export function useGameLibrary(): UseGameLibraryReturn {
       console.error('[useGameLibrary] Error loading games on mount:', err);
       setError('Failed to load games from storage');
     }
-  }, []);
+  }, [persistence]);
 
   /**
    * Get games sorted by date (newest first)
@@ -75,7 +75,7 @@ export function useGameLibrary(): UseGameLibraryReturn {
    */
   const getGamesByTimeControl = useCallback(
     (tc: TimeControl): ChessGame[] => {
-      return games.filter(g => g.timeControl === tc);
+      return games.filter((g: ChessGame) => g.timeControl === tc);
     },
     [games]
   );
@@ -85,7 +85,7 @@ export function useGameLibrary(): UseGameLibraryReturn {
    */
   const getGameById = useCallback(
     (id: string): ChessGame | null => {
-      return games.find(g => g.id === id) || null;
+      return games.find((g: ChessGame) => g.id === id) || null;
     },
     [games]
   );
@@ -103,7 +103,7 @@ export function useGameLibrary(): UseGameLibraryReturn {
           throw new Error('Chess.com import is not available in MVP. Use Lichess.');
         }
 
-        let rawGames: any[] = [];
+        let rawGames: unknown[] = [];
 
         if (username === 'demo') {
           rawGames = getDemoGames();
@@ -127,9 +127,9 @@ export function useGameLibrary(): UseGameLibraryReturn {
         const updated = persistence.loadGames();
         setGames(updated);
 
-        console.log(`[useGameLibrary] Imported ${validated.length} games from Lichess`);
-      } catch (err: any) {
-        const message = err?.message || 'Failed to import games';
+        console.warn(`[useGameLibrary] Imported ${validated.length} games from Lichess`);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to import games';
         console.error('[useGameLibrary] Import error:', err);
         setError(message);
       } finally {

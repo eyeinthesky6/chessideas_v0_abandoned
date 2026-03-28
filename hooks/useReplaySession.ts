@@ -65,7 +65,7 @@ export function useReplaySession(): UseReplaySessionReturn {
       // Build move list with commentary
       chess.reset();
       const movesWithCommentary: MoveWithCommentary[] = moves.map((move, index) => {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
         return {
           san: move.san,
           fen: chess.fen(),
@@ -82,7 +82,7 @@ export function useReplaySession(): UseReplaySessionReturn {
       };
 
       setSession(newSession);
-      console.log(`[useReplaySession] Started session with ${moves.length} moves`);
+      console.warn(`[useReplaySession] Started session with ${moves.length} moves`);
     } catch (error) {
       console.error('[useReplaySession] Error starting session:', error);
     }
@@ -99,7 +99,7 @@ export function useReplaySession(): UseReplaySessionReturn {
    * Step forward one move
    */
   const stepForward = useCallback((): void => {
-    setSession(prev => {
+    setSession((prev: ReplaySessionState | null) => {
       if (!prev || prev.currentMoveIndex >= prev.moves.length - 1) return prev;
       return {
         ...prev,
@@ -112,7 +112,7 @@ export function useReplaySession(): UseReplaySessionReturn {
    * Step backward one move
    */
   const stepBackward = useCallback((): void => {
-    setSession(prev => {
+    setSession((prev: ReplaySessionState | null) => {
       if (!prev || prev.currentMoveIndex === 0) return prev;
       return {
         ...prev,
@@ -125,7 +125,7 @@ export function useReplaySession(): UseReplaySessionReturn {
    * Jump to specific move
    */
   const jumpToMove = useCallback((index: number): void => {
-    setSession(prev => {
+    setSession((prev: ReplaySessionState | null) => {
       if (!prev || index < 0 || index >= prev.moves.length) return prev;
       return {
         ...prev,
@@ -192,7 +192,7 @@ export function useReplaySession(): UseReplaySessionReturn {
  * Helper: Generate default commentary for a move
  */
 function getDefaultCommentary(
-  move: any,
+  move: { flags: string; to: string },
   index: number,
   totalMoves: number
 ): string {

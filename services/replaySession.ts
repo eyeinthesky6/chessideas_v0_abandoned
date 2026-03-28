@@ -1,4 +1,4 @@
-import { ChessGame, ReplaySessionState, CriticalMoment, MoveWithCommentary } from '../types';
+import { ChessGame, ReplaySessionState, MoveWithCommentary } from '../types';
 import { Chess } from 'chess.js';
 
 /**
@@ -31,7 +31,7 @@ export const replaySession = {
       // Convert to MoveWithCommentary
       chess.reset();
       const movesWithCommentary: MoveWithCommentary[] = moves.map((move, index) => {
-        chess.move(move, { sloppy: false });
+        chess.move(move);
         return {
           san: move.san,
           fen: chess.fen(),
@@ -47,7 +47,7 @@ export const replaySession = {
         criticalMomentId: criticalMomentId
       };
 
-      console.log(`[ReplaySession] Created session ${session.id} with ${moves.length} moves`);
+      console.warn(`[ReplaySession] Created session ${session.id} with ${moves.length} moves`);
       return session;
     } catch (error) {
       console.error('[ReplaySession] Error creating session:', error);
@@ -61,7 +61,7 @@ export const replaySession = {
   stepForward: (session: ReplaySessionState): void => {
     if (session.currentMoveIndex < session.moves.length - 1) {
       session.currentMoveIndex++;
-      console.log(`[ReplaySession] Stepped to move ${session.currentMoveIndex + 1}`);
+      console.warn(`[ReplaySession] Stepped to move ${session.currentMoveIndex + 1}`);
     }
   },
 
@@ -71,7 +71,7 @@ export const replaySession = {
   stepBackward: (session: ReplaySessionState): void => {
     if (session.currentMoveIndex > 0) {
       session.currentMoveIndex--;
-      console.log(`[ReplaySession] Stepped back to move ${session.currentMoveIndex + 1}`);
+      console.warn(`[ReplaySession] Stepped back to move ${session.currentMoveIndex + 1}`);
     }
   },
 
@@ -81,7 +81,7 @@ export const replaySession = {
   jumpToMove: (session: ReplaySessionState, moveIndex: number): void => {
     if (moveIndex >= 0 && moveIndex < session.moves.length) {
       session.currentMoveIndex = moveIndex;
-      console.log(`[ReplaySession] Jumped to move ${moveIndex + 1}`);
+      console.warn(`[ReplaySession] Jumped to move ${moveIndex + 1}`);
     }
   },
 
@@ -143,7 +143,7 @@ export const replaySession = {
 /**
  * Helper: Generate default commentary for a move
  */
-function getDefaultCommentary(move: any, index: number, totalMoves: number): string {
+function getDefaultCommentary(move: { flags: string; to: string }, index: number, totalMoves: number): string {
   if (move.flags.includes('#')) {
     return 'Checkmate! Game over.';
   }
