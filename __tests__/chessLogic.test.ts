@@ -23,21 +23,17 @@ describe('PGN Parsing', () => {
   it('should load PGN without error', () => {
     const chess = new Chess()
     chess.loadPgn(ANDERSSEN_PGN)
-    const moves = chess.moves({ verbose: true })
+    const moves = chess.history()
 
     expect(moves.length).toBeGreaterThan(0)
-    expect(moves.length).toBe(25)
+    expect(moves.length).toBe(47)
   })
 })
 
 describe('FEN Generation at Specific Ply', () => {
   it('should generate correct FEN after e4', () => {
     const chess = new Chess()
-    chess.loadPgn(ANDERSSEN_PGN)
-    
-    chess.reset()
-    const allMoves = chess.moves({ verbose: true })
-    chess.move(allMoves[0], { sloppy: false })
+    chess.move('e4')
     const fenAfterE4 = chess.fen()
 
     const expectedFenAfterE4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
@@ -46,15 +42,11 @@ describe('FEN Generation at Specific Ply', () => {
 
   it('should generate correct FEN after 1...e5', () => {
     const chess = new Chess()
-    
-    // Start fresh and play e4
-    chess.move('e4', { sloppy: false })
-    const fenAfterE4 = chess.fen()
-    
-    // Now play e5
-    chess.move('e5', { sloppy: false })
+
+    chess.move('e4')
+    chess.move('e5')
     const fenAfterE5 = chess.fen()
-    
+
     const expectedFenAfterE5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
     expect(fenAfterE5).toBe(expectedFenAfterE5)
   })
@@ -66,7 +58,7 @@ describe('Move Sequence', () => {
     const moveSequence = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']
 
     for (const move of moveSequence) {
-      const result = chess.move(move, { sloppy: false })
+      const result = chess.move(move)
       expect(result).toBeDefined()
       if (result) {
         expect(result.san).toBe(move)
@@ -78,8 +70,7 @@ describe('Move Sequence', () => {
 describe('Illegal Move Rejection', () => {
   it('should reject illegal moves', () => {
     const chess = new Chess()
-    const illegalMove = chess.move('e5', { sloppy: false }) // Invalid from starting position (wrong color)
-    expect(illegalMove).toBeUndefined()
+    expect(() => chess.move('e5')).toThrow('Invalid move: e5')
   })
 
   it('should not include illegal moves in legal moves list', () => {
@@ -100,7 +91,7 @@ describe('Game Termination', () => {
     chess.move('Qh4#')
     
     expect(chess.isCheckmate()).toBe(true)
-    expect(chess.gameOver()).toBe(true)
+    expect(chess.isGameOver()).toBe(true)
   })
 })
 

@@ -28,11 +28,13 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
     endSession,
   } = useRetrySession();
 
-  // Local UI state only for board interaction (all session state from hook)
+ // Local UI state only for board interaction (all session state from hook)
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
-  const message = isComplete && session?.outcome === 'pending' 
+  const [showHint, setShowHint] = useState(false);
+  const message = isComplete && session?.outcome === 'pending'
     ? '🎉 Practice complete! You matched the game continuation.'
     : 'Make your move...';
+  const hint = getHint();
 
   // Initialize session on mount, cleanup on unmount
   useEffect(() => {
@@ -42,22 +44,14 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
     };
   }, [game, moment, startSession, endSession]);
 
-  
   const handleSquareClick = (square: string) => {
     if (!session || isComplete) return;
 
     // Try to move from selected square to clicked square
     if (selectedSquare) {
       const moveInput = selectedSquare + square;
-      const result = makeMove(moveInput);
-
-      if (result.valid) {
-        setSelectedSquare(null);
-        // Message will update automatically through computed value
-      } else {
-        setSelectedSquare(null);
-        // Message will update automatically through computed value
-      }
+      makeMove(moveInput);
+      setSelectedSquare(null);
     } else {
       // Check if clicking a piece - for simplicity, just track the square
       setSelectedSquare(square);
@@ -65,7 +59,7 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
   };
 
   const handleHint = () => {
-    // Hint is displayed through the getHint().text in the UI
+    setShowHint(true);
   };
 
   const handleUndo = () => {
@@ -153,11 +147,12 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
               <h3 className="text-cyan-400 font-semibold mb-2">Hint</h3>
               <button
                 onClick={handleHint}
+                type="button"
                 className="w-full px-3 py-2 bg-amber-600 hover:bg-amber-500 rounded text-white text-sm transition"
               >
                 💡 Show Hint
               </button>
-              <p className="text-gray-400 text-xs mt-2">{getHint().text}</p>
+              {showHint && <p className="text-gray-400 text-xs mt-2">{hint.text}</p>}
             </div>
 
             {/* Controls */}

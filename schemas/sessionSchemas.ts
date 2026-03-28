@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Chess } from 'chess.js';
 
 /**
  * Session Schemas - Zod runtime validation for replay/retry session contracts
@@ -28,11 +29,20 @@ export const CriticalMomentReasonSchema = z.enum([
 
 export type CriticalMomentReason = z.infer<typeof CriticalMomentReasonSchema>;
 
+const FenSchema = z.string().nonempty('FEN cannot be empty').refine((fen) => {
+  try {
+    new Chess(fen);
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Invalid FEN format');
+
 export const CriticalMomentSchema = z.object({
   id: z.string().nonempty('Moment ID cannot be empty'),
   gameId: z.string().nonempty('Game ID cannot be empty'),
   moveNumber: z.number().int().nonnegative('Move number must be non-negative'),
-  fen: z.string().nonempty('FEN cannot be empty').regex(/^[rnbqkpRNBQKP1-8\s\-\/wbKQkq0-9]+$/, 'Invalid FEN format'),
+  fen: FenSchema,
   reason: CriticalMomentReasonSchema,
   description: z.string().nonempty('Description cannot be empty'),
   consequence: z.string().nonempty('Consequence cannot be empty'),
@@ -44,9 +54,11 @@ export type CriticalMoment = z.infer<typeof CriticalMomentSchema>;
 // REPLAY SESSION
 // ============================================
 
+const SanMoveSchema = z.string().nonempty('SAN cannot be empty');
+
 export const MoveWithCommentarySchema = z.object({
-  san: z.string().regex(/^[a-h][1-8].*$|^[NBRQK].*$/, 'Invalid SAN notation'),
-  fen: z.string().regex(/^[rnbqkpRNBQKP1-8\s\-\/wbKQkq0-9]+$/, 'Invalid FEN format'),
+  san: SanMoveSchema,
+  fen: FenSchema,
   commentary: z.string().optional(),
 });
 
@@ -73,10 +85,10 @@ export const RetrySessionStateSchema = z.object({
   id: z.string().nonempty('Session ID cannot be empty'),
   gameId: z.string().nonempty('Game ID cannot be empty'),
   criticalMomentId: z.string().nonempty('Moment ID cannot be empty'),
-  startingFen: z.string().regex(/^[rnbqkpRNBQKP1-8\s\-\/wbKQkq0-9]+$/, 'Invalid FEN format'),
-  playerMoves: z.array(z.string()),
+  startingFen: FenSchema,
+  playerMoves: z.array(SanMoveSchema),
   outcome: RetrySessionOutcomeSchema,
-  suggestedContinuation: z.array(z.string()),
+  suggestedContinuation: z.array(SanMoveSchema),
 });
 
 export type RetrySessionState = z.infer<typeof RetrySessionStateSchema>;

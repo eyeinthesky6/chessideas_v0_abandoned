@@ -54,10 +54,11 @@ export type ChessGame = z.infer<typeof ChessGameSchema>;
 export function validateLichessGame(data: unknown): ChessGame | null {
   try {
     const gameData = data as Record<string, unknown>;
+    const players = gameData.players as { white?: { user?: { name?: string } }, black?: { user?: { name?: string } } } | undefined;
     const normalized = {
       id: (gameData.id as string) || '',
-      white: (((gameData.players as any)?.white?.user?.name) as string) || 'Anonymous',
-      black: (((gameData.players as any)?.black?.user?.name) as string) || 'Anonymous',
+      white: players?.white?.user?.name || 'Anonymous',
+      black: players?.black?.user?.name || 'Anonymous',
       pgn: (gameData.pgn as string) || '',
       date: gameData.createdAt ? new Date(gameData.createdAt as string).toISOString() : new Date().toISOString(),
       result: gameData.winner ? (gameData.winner === 'white' ? '1-0' : '0-1') : '1/2-1/2',
@@ -91,9 +92,18 @@ export function tryParseChessGame(data: unknown): ChessGame | null {
 }
 
 /**
- * Validate a batch of games, filtering out invalid entries
+ * Validate a batch of normalized ChessGame records, filtering out invalid entries
  */
 export function validateGameBatch(games: unknown[]): ChessGame[] {
+  return games
+    .map(tryParseChessGame)
+    .filter((g): g is ChessGame => g !== null);
+}
+
+/**
+ * Validate a batch of raw Lichess API payloads, filtering out invalid entries
+ */
+export function validateLichessGameBatch(games: unknown[]): ChessGame[] {
   return games
     .map(validateLichessGame)
     .filter((g): g is ChessGame => g !== null);

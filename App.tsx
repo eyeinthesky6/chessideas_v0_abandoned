@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LinkedAccount, AccountProvider, CriticalMoment } from './types';
+import { LinkedAccount, AccountProvider, CriticalMoment, View, ToastMessage } from './types';
 import { getRecentLogs } from './services/logger';
 import { APP_NAME } from './constants';
 import { persistence } from './services/persistence';
@@ -13,11 +13,6 @@ const Icons = {
   User: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>,
   Bug: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>,
 };
-
-// View enum: Onboarding → Game List → Game Detail → Replay/Retry
-enum View { ONBOARDING, GAME_LIST, GAME_DETAIL, REPLAY_MODE, RETRY_MODE, PROFILE }
-
-interface ToastMessage { id: number; text: string; type: 'error' | 'success' | 'info'; }
 
 export default function App() {
   // Hooks manage the core domain logic
@@ -62,29 +57,21 @@ export default function App() {
   };
 
   const handleImport = async (usernameInput: string, provider: AccountProvider) => {
+    const username = usernameInput.trim();
+    if (!username) {
+      showToast('Please enter a username', 'error');
+      return;
+    }
+
     setLoadingState({ status: `Connecting to ${provider}...`, progress: 10 });
     try {
-      // Use gameLibrary hook to import
-      await gameLibrary.importGames(usernameInput, provider);
-
-      setLoadingState({ status: `Imported ${gameLibrary.gameCount} games`, progress: 100 });
-
-      if (gameLibrary.error) {
-        showToast(gameLibrary.error, 'error');
-        setLoadingState(null);
-        return;
-      }
-
-      if (gameLibrary.gameCount === 0) {
-        setLoadingState(null);
-        showToast(`No games found for ${usernameInput}`, 'error');
-        return;
-      }
+      const totalGames = await gameLibrary.importGames(username, provider);
+      setLoadingState({ status: `Imported ${totalGames} games`, progress: 100 });
 
       // Save user account
       const newUser: LinkedAccount = {
         provider,
-        username: usernameInput === 'demo' ? 'Demo User' : usernameInput,
+        username: username === 'demo' ? 'Demo User' : username,
         status: 'active',
         lastSyncAt: Date.now()
       };
@@ -92,9 +79,11 @@ export default function App() {
 
       setLoadingState(null);
       setView(View.GAME_LIST);
-    } catch (e: any) {
+      showToast(`Imported ${totalGames} games`, 'success');
+    } catch (e: unknown) {
       console.error('[App] Import error:', e);
-      showToast(gameLibrary.error || e?.message || "Import failed", 'error');
+      const message = e instanceof Error ? e.message : 'Import failed';
+      showToast(message, 'error');
       setLoadingState(null);
     }
   };
@@ -181,7 +170,7 @@ export default function App() {
               gameLibrary.games.map(game => (
                 <button
                   key={game.id}
-                  onClick={() => { setSelectedGameId(game.id); setView(View.GAME_DETAIL); }}
+                  onClick={() => { setSelectedGameId(game.id); setSelectedMoment(null); setView(View.GAME_DETAIL); }}
                   className="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-left hover:border-cyan-500/50 transition-all"
                 >
                   <div className="flex justify-between items-start gap-4">
@@ -212,7 +201,7 @@ export default function App() {
       <Layout>
         <div className="min-h-screen pb-20">
           <header className="p-6 border-b border-slate-800">
-            <button onClick={() => setView(View.GAME_LIST)} className="text-sm text-slate-500 hover:text-slate-400 mb-4 transition-colors flex items-center gap-1">← Back</button>
+            <button onClick={() => { setSelectedMoment(null); setView(View.GAME_LIST); }} className="text-sm text-slate-500 hover:text-slate-400 mb-4 transition-colors flex items-center gap-1">← Back</button>
             <h1 className="text-2xl font-bold text-white">{game.white === user?.username ? `vs ${game.black}` : `vs ${game.white}`}</h1>
             <p className="text-sm text-slate-400 mt-2">{new Date(game.date).toLocaleDateString()} • {game.timeControl}</p>
           </header>
@@ -221,13 +210,13 @@ export default function App() {
               <p className="text-slate-400 text-sm mb-4">Ready to review this game?</p>
               <div className="space-y-3">
                 <button 
-                  onClick={() => setView(View.REPLAY_MODE)}
+                  onClick={() => { setSelectedMoment(null); setView(View.REPLAY_MODE); }}
                   className="w-full bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-3 rounded-lg font-semibold transition-all hover:scale-[1.02] active:scale-95"
                 >
                   Replay Mode
                 </button>
                 <button 
-                  onClick={() => setView(View.RETRY_MODE)}
+                  onClick={() => { setSelectedMoment(null); setView(View.RETRY_MODE); }}
                   className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 px-6 py-3 rounded-lg font-semibold transition-all hover:scale-[1.02] active:scale-95 border border-slate-700"
                 >
                   Retry Mode
@@ -257,7 +246,7 @@ export default function App() {
       <Layout>
         <ReplayMode 
           game={game} 
-          onBack={() => setView(View.GAME_DETAIL)}
+          onBack={() => { setSelectedMoment(null); setView(View.GAME_DETAIL); }}
         />
       </Layout>
     );
@@ -287,7 +276,7 @@ export default function App() {
       <Layout>
         <div className="min-h-screen pb-20">
           <header className="p-6 border-b border-slate-800">
-            <button onClick={() => setView(View.GAME_DETAIL)} className="text-sm text-slate-500 hover:text-slate-400 mb-4 transition-colors flex items-center gap-1">← Back</button>
+            <button onClick={() => { setSelectedMoment(null); setView(View.GAME_DETAIL); }} className="text-sm text-slate-500 hover:text-slate-400 mb-4 transition-colors flex items-center gap-1">← Back</button>
             <h1 className="text-2xl font-bold text-white">Select Moment to Practice</h1>
             <p className="text-sm text-slate-400 mt-2">Found {moments.length} critical moments in this game</p>
           </header>
@@ -295,7 +284,7 @@ export default function App() {
             {moments.length === 0 ? (
               <div className="text-center py-12">
                 <p className="text-slate-400 mb-4">No critical moments identified yet.</p>
-                <button onClick={() => setView(View.GAME_DETAIL)} className="text-slate-500 hover:text-slate-400 text-sm">Go Back</button>
+                <button onClick={() => { setSelectedMoment(null); setView(View.GAME_DETAIL); }} className="text-slate-500 hover:text-slate-400 text-sm">Go Back</button>
               </div>
             ) : (
               moments.map((moment, idx) => (

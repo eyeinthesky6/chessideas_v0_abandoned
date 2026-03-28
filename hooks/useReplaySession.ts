@@ -100,7 +100,7 @@ export function useReplaySession(): UseReplaySessionReturn {
    */
   const stepForward = useCallback((): void => {
     setSession((prev: ReplaySessionState | null) => {
-      if (!prev || prev.currentMoveIndex >= prev.moves.length - 1) return prev;
+      if (!prev || prev.currentMoveIndex >= prev.moves.length) return prev;
       return {
         ...prev,
         currentMoveIndex: prev.currentMoveIndex + 1,
@@ -126,7 +126,7 @@ export function useReplaySession(): UseReplaySessionReturn {
    */
   const jumpToMove = useCallback((index: number): void => {
     setSession((prev: ReplaySessionState | null) => {
-      if (!prev || index < 0 || index >= prev.moves.length) return prev;
+      if (!prev || index < 0 || index > prev.moves.length) return prev;
       return {
         ...prev,
         currentMoveIndex: index,
@@ -148,8 +148,8 @@ export function useReplaySession(): UseReplaySessionReturn {
    * Get current move details
    */
   const currentMove =
-    session && session.currentMoveIndex < session.moves.length
-      ? session.moves[session.currentMoveIndex]
+    session && session.currentMoveIndex > 0
+      ? session.moves[session.currentMoveIndex - 1]
       : null;
 
   /**
@@ -161,14 +161,14 @@ export function useReplaySession(): UseReplaySessionReturn {
    * Check if at end
    */
   const isAtEnd =
-    !session || session.currentMoveIndex >= session.moves.length - 1;
+    !session || session.currentMoveIndex >= session.moves.length;
 
   /**
    * Get progress (current / total)
    */
   const moveProgress = session
     ? {
-        current: session.currentMoveIndex + 1,
+        current: session.currentMoveIndex,
         total: session.moves.length,
       }
     : { current: 0, total: 0 };

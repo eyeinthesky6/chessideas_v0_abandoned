@@ -45,6 +45,16 @@ interface UseRetrySessionReturn {
 export function useRetrySession(): UseRetrySessionReturn {
   const [session, setSession] = useState<RetrySessionState | null>(null);
 
+  const buildChessFromSession = useCallback((activeSession: RetrySessionState): Chess => {
+    const chess = new Chess(activeSession.startingFen);
+
+    for (const move of activeSession.playerMoves) {
+      chess.move(move);
+    }
+
+    return chess;
+  }, []);
+
   /**
    * Initialize retry session from critical moment
    */
@@ -110,20 +120,15 @@ export function useRetrySession(): UseRetrySessionReturn {
     }
 
     try {
-      const chess = new Chess(session.startingFen);
-
-      // Apply all player moves so far
-      for (const pMove of session.playerMoves) {
-        chess.move(pMove);
-      }
-
-      // Try to parse new move
-      let move;
-      try {
-        move = chess.move(moveInput);
-      } catch {
-        move = chess.move(moveInput);
-      }
+      const chess = buildChessFromSession(session);
+      const isCoordinateMove = /^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(moveInput);
+      const move = isCoordinateMove
+        ? chess.move({
+            from: moveInput.slice(0, 2),
+            to: moveInput.slice(2, 4),
+            promotion: moveInput.slice(4, 5).toLowerCase() || undefined,
+          })
+        : chess.move(moveInput);
 
       if (!move) {
         return {
@@ -169,7 +174,7 @@ export function useRetrySession(): UseRetrySessionReturn {
         nextFen: null,
       };
     }
-  }, [session]);
+  }, [buildChessFromSession, session]);
 
   /**
    * Undo last move
@@ -193,13 +198,11 @@ export function useRetrySession(): UseRetrySessionReturn {
     if (!session) return [];
 
     try {
-      const chess = new Chess(session.startingFen);
+      const chess = buildChessFromSession(session);
 
-      for (const move of session.playerMoves) {
-        chess.move(move);
-      }
-
-      return chess.moves({ verbose: true }).map(m => m.san);
+      return chess.moves({ verbose: true }).map((move) => (
+        `${move.from}${move.to}${move.promotion ?? ''}`
+      ));
     } catch (error) {
       console.error('[useRetrySession] Error getting legal moves:', error);
       return [];
@@ -213,12 +216,7 @@ export function useRetrySession(): UseRetrySessionReturn {
     if (!session) return new Chess().fen();
 
     try {
-      const chess = new Chess(session.startingFen);
-
-      for (const move of session.playerMoves) {
-        chess.move(move);
-      }
-
+      const chess = buildChessFromSession(session);
       return chess.fen();
     } catch (error) {
       console.error('[useRetrySession] Error getting FEN:', error);
@@ -233,12 +231,7 @@ export function useRetrySession(): UseRetrySessionReturn {
     if (!session) return false;
 
     try {
-      const chess = new Chess(session.startingFen);
-
-      for (const move of session.playerMoves) {
-        chess.move(move);
-      }
-
+      const chess = buildChessFromSession(session);
       return (
         chess.isCheckmate() ||
         chess.isStalemate() ||

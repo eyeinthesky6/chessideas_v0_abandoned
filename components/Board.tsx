@@ -65,21 +65,18 @@ const Board: React.FC<BoardProps> = ({
       onClick={(e) => {
         if (!onSquareClick || !allowInteraction) return;
 
-        // Get board dimensions and calculate which square was clicked
-        const board = e.currentTarget.querySelector('div');
-        if (!board) return;
-
-        const rect = board.getBoundingClientRect();
+        const rect = e.currentTarget.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
 
-        // Calculate square (assumes 8x8 board)
-        const file = Math.floor((x / rect.width) * 8); // a-h = 0-7
-        const rank = 7 - Math.floor((y / rect.height) * 8); // 8-1 = 7-0
+        const fileIndex = Math.floor((x / rect.width) * 8);
+        const rankIndexFromTop = Math.floor((y / rect.height) * 8);
 
-        if (file >= 0 && file < 8 && rank >= 0 && rank < 8) {
+        if (fileIndex >= 0 && fileIndex < 8 && rankIndexFromTop >= 0 && rankIndexFromTop < 8) {
           const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-          const square = files[file] + (rank + 1);
+          const file = orientation === 'white' ? files[fileIndex] : files[7 - fileIndex];
+          const rank = orientation === 'white' ? 8 - rankIndexFromTop : rankIndexFromTop + 1;
+          const square = `${file}${rank}`;
           onSquareClick(square);
         }
       }}

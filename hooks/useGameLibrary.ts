@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { ChessGame, TimeControl } from '../types';
 import { fetchRecentGames, getDemoGames } from '../services/lichessService';
-import { validateGameBatch } from '../schemas/gameSchemas';
+import { validateGameBatch, validateLichessGameBatch } from '../schemas/gameSchemas';
 import { usePersistence } from './usePersistence';
 
 /**
@@ -30,8 +30,8 @@ interface UseGameLibraryReturn {
   getGameById: (id: string) => ChessGame | null;
   
   // Import
-  importGames: (username: string, provider: 'lichess' | 'chesscom') => Promise<void>;
-  importDemoGames: () => Promise<void>;
+  importGames: (username: string, provider: 'lichess' | 'chesscom') => Promise<number>;
+  importDemoGames: () => Promise<number>;
   
   // State
   isLoading: boolean;
@@ -57,7 +57,7 @@ export function useGameLibrary(): UseGameLibraryReturn {
       console.error('[useGameLibrary] Error loading games on mount:', err);
       setError('Failed to load games from storage');
     }
-  }, [persistence]);
+  }, [persistence.loadGames]);
 
   /**
    * Get games sorted by date (newest first)
@@ -94,7 +94,7 @@ export function useGameLibrary(): UseGameLibraryReturn {
    * Import games from Lichess
    */
   const importGames = useCallback(
-    async (username: string, provider: 'lichess' | 'chesscom'): Promise<void> => {
+    async (username: string, provider: 'lichess' | 'chesscom'): Promise<number> => {
       setIsLoading(true);
       setError(null);
 
@@ -103,21 +103,17 @@ export function useGameLibrary(): UseGameLibraryReturn {
           throw new Error('Chess.com import is not available in MVP. Use Lichess.');
         }
 
-        let rawGames: unknown[] = [];
+        const isDemo = username === 'demo';
+        const rawGames: unknown[] = isDemo
+          ? getDemoGames()
+          : await fetchRecentGames(username, 60);
 
-        if (username === 'demo') {
-          rawGames = getDemoGames();
-        } else {
-          rawGames = await fetchRecentGames(username, 60);
-        }
-
-        // Validate each game
-        const validated = validateGameBatch(rawGames);
+        const validated = isDemo
+          ? validateGameBatch(rawGames)
+          : validateLichessGameBatch(rawGames);
 
         if (validated.length === 0) {
-          setError(`No valid games found for "${username}"`);
-          setIsLoading(false);
-          return;
+          throw new Error(`No valid games found for "${username}"`);
         }
 
         // Add to existing collection (deduped)
@@ -128,10 +124,12 @@ export function useGameLibrary(): UseGameLibraryReturn {
         setGames(updated);
 
         console.warn(`[useGameLibrary] Imported ${validated.length} games from Lichess`);
+        return updated.length;
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to import games';
         console.error('[useGameLibrary] Import error:', err);
         setError(message);
+        throw err instanceof Error ? err : new Error(message);
       } finally {
         setIsLoading(false);
       }
@@ -142,7 +140,7 @@ export function useGameLibrary(): UseGameLibraryReturn {
   /**
    * Import demo games (for onboarding)
    */
-  const importDemoGames = useCallback(async (): Promise<void> => {
+  const importDemoGames = useCallback(async (): Promise<number> => {
     return importGames('demo', 'lichess');
   }, [importGames]);
 

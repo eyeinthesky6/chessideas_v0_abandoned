@@ -8,13 +8,6 @@ export const THEME_COLORS = {
   success: "emerald-500",
 };
 
-export const INITIAL_SCHEDULE_SETTINGS = {
-  initialInterval: 1, // 1 day
-  initialEase: 2.5,
-};
-
-export const MOCK_DRILLS_COUNT = 5;
-
 export const DEMO_PGN_ANDERSSEN = `[Event "Casual Game"]
 [Site "Berlin GER"]
 [Date "1851.06.21"]

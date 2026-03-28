@@ -7,7 +7,6 @@ import { describe, it, expect } from 'vitest'
 import {
   ChessGameSchema,
   validateLichessGame,
-  GameMetadataSchema,
 } from '../schemas/gameSchemas'
 import {
   CriticalMomentSchema,
