@@ -22,20 +22,20 @@ import { Chess } from 'chess.js';
 
 interface UseRetrySessionReturn {
   session: RetrySessionState | null;
-  
+
   // Move handling
   makeMove: (moveInput: string) => MoveResult;
   undoMove: () => boolean;
-  
+
   // State queries
   currentFen: string;
   legalMoves: string[];
   isComplete: boolean;
   moveProgress: { current: number; total: number };
-  
+
   // Hints
   getHint: () => Hint;
-  
+
   // Lifecycle
   startSession: (game: ChessGame, moment: CriticalMoment) => void;
   endSession: () => void;
@@ -68,7 +68,7 @@ export function useRetrySession(): UseRetrySessionReturn {
       }
 
       chess.loadPgn(game.pgn);
-      const allMoves = chess.moves({ verbose: true });
+      const allMoves = chess.history({ verbose: true });
 
       const startingMoveIndex = moment.moveNumber;
       if (startingMoveIndex < 0 || startingMoveIndex > allMoves.length) {
@@ -124,10 +124,10 @@ export function useRetrySession(): UseRetrySessionReturn {
       const isCoordinateMove = /^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(moveInput);
       const move = isCoordinateMove
         ? chess.move({
-            from: moveInput.slice(0, 2),
-            to: moveInput.slice(2, 4),
-            promotion: moveInput.slice(4, 5).toLowerCase() || undefined,
-          })
+          from: moveInput.slice(0, 2),
+          to: moveInput.slice(2, 4),
+          promotion: moveInput.slice(4, 5).toLowerCase() || undefined,
+        })
         : chess.move(moveInput);
 
       if (!move) {
@@ -286,9 +286,9 @@ export function useRetrySession(): UseRetrySessionReturn {
    */
   const moveProgress = session
     ? {
-        current: session.playerMoves.length,
-        total: session.suggestedContinuation.length,
-      }
+      current: session.playerMoves.length,
+      total: session.suggestedContinuation.length,
+    }
     : { current: 0, total: 0 };
 
   return {

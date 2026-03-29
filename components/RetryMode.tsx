@@ -28,17 +28,21 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
     endSession,
   } = useRetrySession();
 
- // Local UI state only for board interaction (all session state from hook)
+  // Local UI state only for board interaction (all session state from hook)
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(false);
+  const [feedback, setFeedback] = useState<string>('Make your move...');
   const message = isComplete && session?.outcome === 'pending'
-    ? '🎉 Practice complete! You matched the game continuation.'
-    : 'Make your move...';
+    ? 'Practice complete.'
+    : feedback;
   const hint = getHint();
 
   // Initialize session on mount, cleanup on unmount
   useEffect(() => {
     startSession(game, moment);
+    setSelectedSquare(null);
+    setShowHint(false);
+    setFeedback('Make your move...');
     return () => {
       endSession();
     };
@@ -47,14 +51,26 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
   const handleSquareClick = (square: string) => {
     if (!session || isComplete) return;
 
-    // Try to move from selected square to clicked square
     if (selectedSquare) {
+      if (selectedSquare === square) {
+        setSelectedSquare(null);
+        setFeedback('Selection cleared. Choose a piece to move.');
+        return;
+      }
+
       const moveInput = selectedSquare + square;
-      makeMove(moveInput);
+      const result = makeMove(moveInput);
+      setFeedback(result.feedback);
       setSelectedSquare(null);
     } else {
-      // Check if clicking a piece - for simplicity, just track the square
+      const hasLegalContinuation = legalMoves.some((move) => move.startsWith(square));
+      if (!hasLegalContinuation) {
+        setFeedback(`No movable piece on ${square}. Choose a highlighted side-to-move piece.`);
+        return;
+      }
+
       setSelectedSquare(square);
+      setFeedback(`Selected ${square}. Choose a destination square.`);
     }
   };
 
@@ -64,7 +80,13 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
 
   const handleUndo = () => {
     undoMove();
+    setSelectedSquare(null);
+    setFeedback('Last move undone.');
   };
+
+  const progressPercent = moveProgress.total > 0
+    ? (moveProgress.current / moveProgress.total) * 100
+    : 0;
 
   if (!session) {
     return (
@@ -137,7 +159,7 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
               <div className="w-full bg-slate-700 rounded-full h-2">
                 <div
                   className="bg-cyan-500 h-2 rounded-full transition-all"
-                  style={{ width: `${(moveProgress.current / moveProgress.total) * 100}%` }}
+                  style={{ width: `${progressPercent}%` }}
                 />
               </div>
             </div>
@@ -180,7 +202,9 @@ export const RetryMode: React.FC<RetryModeProps> = ({ game, moment, onBack }) =>
         <div className="mt-8 bg-slate-800 rounded-lg p-6">
           <h3 className="text-cyan-400 font-semibold mb-3">The Game Continued:</h3>
           <p className="text-gray-300 font-mono text-sm">
-            {session.suggestedContinuation.slice(0, 10).join(' ')}...
+            {session.suggestedContinuation.length > 0
+              ? session.suggestedContinuation.slice(0, 10).join(' ')
+              : 'No continuation available from this moment.'}
           </p>
         </div>
       </div>

@@ -54,7 +54,7 @@ const Board: React.FC<BoardProps> = ({
     // Highlight squares that can be reached from selected square
     legalMoves.forEach(move => {
       if (move.startsWith(selectedSquare)) {
-        highlightedSquares.add(move.substring(2));
+        highlightedSquares.add(move.substring(2, 4));
       }
     });
   }
@@ -93,8 +93,8 @@ const Board: React.FC<BoardProps> = ({
               style={{
                 width: '12.5%',
                 height: '12.5%',
-                left: `${((square.charCodeAt(0) - 97) / 8) * 100}%`,
-                bottom: `${(parseInt(square[1]) - 1) / 8 * 100}%`
+                left: `${(((orientation === 'white' ? square.charCodeAt(0) - 97 : 104 - square.charCodeAt(0))) / 8) * 100}%`,
+                top: `${(((orientation === 'white' ? 8 - parseInt(square[1]) : parseInt(square[1]) - 1)) / 8) * 100}%`
               }}
             >
               <div className="w-2 h-2 bg-cyan-400 rounded-full" />

@@ -17,7 +17,7 @@ interface ReplayModeProps {
 export const ReplayMode: React.FC<ReplayModeProps> = ({ game, onBack }) => {
   // Get critical moments for highlighting (computed from game analysis)
   const moments = useMemo(() => gameAnalysis.identifyCriticalMoments(game), [game]);
-  
+
   const {
     session,
     stepForward,

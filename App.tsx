@@ -14,16 +14,64 @@ const Icons = {
   Bug: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>,
 };
 
+const getDisplayOpponent = (gameWhite: string, gameBlack: string, currentUsername?: string): string => {
+  if (!currentUsername) return `${gameWhite} vs ${gameBlack}`;
+
+  const normalizedCurrent = currentUsername.toLowerCase();
+  const isWhite = gameWhite.toLowerCase() === normalizedCurrent;
+  const isBlack = gameBlack.toLowerCase() === normalizedCurrent;
+
+  if (isWhite) return `vs ${gameBlack}`;
+  if (isBlack) return `vs ${gameWhite}`;
+  return `${gameWhite} vs ${gameBlack}`;
+};
+
+const getResultTone = (result: string, gameWhite: string, gameBlack: string, currentUsername?: string): string => {
+  if (!currentUsername || result === '1/2-1/2') return 'text-amber-400';
+
+  const normalizedCurrent = currentUsername.toLowerCase();
+  const isWhite = gameWhite.toLowerCase() === normalizedCurrent;
+  const isBlack = gameBlack.toLowerCase() === normalizedCurrent;
+
+  if ((isWhite && result === '1-0') || (isBlack && result === '0-1')) {
+    return 'text-emerald-400';
+  }
+
+  if ((isWhite && result === '0-1') || (isBlack && result === '1-0')) {
+    return 'text-red-400';
+  }
+
+  return 'text-amber-400';
+};
+
+interface ImportFormProps {
+  provider: AccountProvider;
+  label: string;
+  onSubmit: (usernameInput: string, provider: AccountProvider) => void;
+}
+
+interface NavBarProps {
+  active: 'games' | 'profile';
+  onNav: React.Dispatch<React.SetStateAction<View>>;
+}
+
+interface NavBtnProps {
+  icon: React.ReactNode;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}
+
 export default function App() {
   // Hooks manage the core domain logic
   const gameLibrary = useGameLibrary();
-  
+
   // MVP State: view, user, selection tracking
   const [view, setView] = useState<View>(View.ONBOARDING);
   const [user, setUser] = useState<LinkedAccount | null>(null);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [selectedMoment, setSelectedMoment] = useState<CriticalMoment | null>(null);
-  const [loadingState, setLoadingState] = useState<{status: string, progress: number} | null>(null);
+  const [loadingState, setLoadingState] = useState<{ status: string, progress: number } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
@@ -171,14 +219,14 @@ export default function App() {
                 <button
                   key={game.id}
                   onClick={() => { setSelectedGameId(game.id); setSelectedMoment(null); setView(View.GAME_DETAIL); }}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-left hover:border-cyan-500/50 transition-all"
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-left hover:border-cyan-500/50 transition-all focus:outline-none focus:ring-2 focus:ring-cyan-500/60"
                 >
-                  <div className="flex justify-between items-start gap-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start sm:gap-4">
                     <div className="flex-1">
-                      <div className="font-semibold text-slate-200">{game.white === user?.username ? `vs ${game.black}` : `vs ${game.white}`}</div>
+                      <div className="font-semibold text-slate-200">{getDisplayOpponent(game.white, game.black, user?.username)}</div>
                       <div className="text-xs text-slate-500 mt-1">{new Date(game.date).toLocaleDateString()} • {game.timeControl}</div>
                     </div>
-                    <div className={`text-lg font-bold ${game.result === '1-0' && game.white === user?.username ? 'text-emerald-400' : game.result === '0-1' && game.white === user?.username ? 'text-red-400' : 'text-amber-400'}`}>
+                    <div className={`text-lg font-bold sm:text-right ${getResultTone(game.result, game.white, game.black, user?.username)}`}>
                       {game.result}
                     </div>
                   </div>
@@ -196,26 +244,26 @@ export default function App() {
   if (view === View.GAME_DETAIL) {
     const game = gameLibrary.getGameById(selectedGameId || '');
     if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
-    
+
     return (
       <Layout>
         <div className="min-h-screen pb-20">
           <header className="p-6 border-b border-slate-800">
             <button onClick={() => { setSelectedMoment(null); setView(View.GAME_LIST); }} className="text-sm text-slate-500 hover:text-slate-400 mb-4 transition-colors flex items-center gap-1">← Back</button>
-            <h1 className="text-2xl font-bold text-white">{game.white === user?.username ? `vs ${game.black}` : `vs ${game.white}`}</h1>
+            <h1 className="text-2xl font-bold text-white">{getDisplayOpponent(game.white, game.black, user?.username)}</h1>
             <p className="text-sm text-slate-400 mt-2">{new Date(game.date).toLocaleDateString()} • {game.timeControl}</p>
           </header>
           <div className="p-6 space-y-4">
             <div className="bg-slate-900 border border-slate-800 rounded-lg p-6">
               <p className="text-slate-400 text-sm mb-4">Ready to review this game?</p>
               <div className="space-y-3">
-                <button 
+                <button
                   onClick={() => { setSelectedMoment(null); setView(View.REPLAY_MODE); }}
                   className="w-full bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-3 rounded-lg font-semibold transition-all hover:scale-[1.02] active:scale-95"
                 >
                   Replay Mode
                 </button>
-                <button 
+                <button
                   onClick={() => { setSelectedMoment(null); setView(View.RETRY_MODE); }}
                   className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 px-6 py-3 rounded-lg font-semibold transition-all hover:scale-[1.02] active:scale-95 border border-slate-700"
                 >
@@ -241,11 +289,11 @@ export default function App() {
   if (view === View.REPLAY_MODE) {
     const game = gameLibrary.getGameById(selectedGameId || '');
     if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
-    
+
     return (
       <Layout>
-        <ReplayMode 
-          game={game} 
+        <ReplayMode
+          game={game}
           onBack={() => { setSelectedMoment(null); setView(View.GAME_DETAIL); }}
         />
       </Layout>
@@ -256,12 +304,12 @@ export default function App() {
   if (view === View.RETRY_MODE) {
     const game = gameLibrary.getGameById(selectedGameId || '');
     if (!game) return <Layout><div className="h-screen flex items-center justify-center p-6"><button onClick={() => setView(View.GAME_LIST)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-6 py-3 rounded-xl transition-all hover:scale-[1.02]">Back</button></div></Layout>;
-    
+
     // If moment already selected, show RetryMode
     if (selectedMoment) {
       return (
         <Layout>
-          <RetryMode 
+          <RetryMode
             game={game}
             moment={selectedMoment}
             onBack={() => { setSelectedMoment(null); setView(View.GAME_DETAIL); }}
@@ -325,6 +373,9 @@ export default function App() {
               <div>
                 <h2 className="text-lg font-bold text-white mb-1">{user.username}</h2>
                 <p className="text-sm text-slate-400 capitalize">{user.provider} • {user.status}</p>
+                {user.lastSyncAt && (
+                  <p className="text-xs text-slate-500 mt-1">Last sync: {new Date(user.lastSyncAt).toLocaleString()}</p>
+                )}
               </div>
             </div>
           )}
@@ -337,8 +388,8 @@ export default function App() {
   return <div>Unknown view</div>;
 }
 
-const ImportForm = ({ provider, label, onSubmit }: any) => {
-  const [val, setVal] = useState("");
+const ImportForm: React.FC<ImportFormProps> = ({ provider, label, onSubmit }) => {
+  const [val, setVal] = useState('');
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSubmit(val, provider); }} className="relative">
       <input
@@ -350,7 +401,7 @@ const ImportForm = ({ provider, label, onSubmit }: any) => {
       />
       <button
         type="submit"
-        disabled={!val}
+        disabled={!val.trim()}
         className="absolute right-2 top-2 bottom-2 bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg text-xs text-slate-300 transition-colors border border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {label}
@@ -359,14 +410,14 @@ const ImportForm = ({ provider, label, onSubmit }: any) => {
   );
 };
 
-const NavBar = ({ active, onNav }: any) => (
+const NavBar: React.FC<NavBarProps> = ({ active, onNav }) => (
   <nav className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 pb-safe pt-3 px-6 flex justify-around z-50">
     <NavBtn icon={<Icons.Brain />} label="Games" active={active === 'games'} onClick={() => onNav(View.GAME_LIST)} />
     <NavBtn icon={<Icons.User />} label="Profile" active={active === 'profile'} onClick={() => onNav(View.PROFILE)} />
   </nav>
 );
 
-const NavBtn = ({ icon, label, active, onClick }: any) => (
+const NavBtn: React.FC<NavBtnProps> = ({ icon, label, active, onClick }) => (
   <button
     onClick={onClick}
     className={`flex flex-col items-center gap-1 transition-all hover:scale-110 ${active ? 'text-cyan-400' : 'text-slate-500'}`}

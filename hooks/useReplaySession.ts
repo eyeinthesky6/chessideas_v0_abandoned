@@ -21,19 +21,19 @@ import { Chess } from 'chess.js';
 
 interface UseReplaySessionReturn {
   session: ReplaySessionState | null;
-  
+
   // Navigation
   stepForward: () => void;
   stepBackward: () => void;
   jumpToMove: (index: number) => void;
-  
+
   // State queries
   currentFen: string;
   currentMove: MoveWithCommentary | null;
   isAtStart: boolean;
   isAtEnd: boolean;
   moveProgress: { current: number; total: number };
-  
+
   // Lifecycle
   startSession: (game: ChessGame, criticalMomentId?: string) => void;
   endSession: () => void;
@@ -55,7 +55,7 @@ export function useReplaySession(): UseReplaySessionReturn {
       }
 
       chess.loadPgn(game.pgn);
-      const moves = chess.moves({ verbose: true });
+      const moves = chess.history({ verbose: true });
 
       if (moves.length === 0) {
         console.error('[useReplaySession] No moves in game');
@@ -168,9 +168,9 @@ export function useReplaySession(): UseReplaySessionReturn {
    */
   const moveProgress = session
     ? {
-        current: session.currentMoveIndex,
-        total: session.moves.length,
-      }
+      current: session.currentMoveIndex,
+      total: session.moves.length,
+    }
     : { current: 0, total: 0 };
 
   return {

@@ -18,7 +18,7 @@ export interface LinkedAccount {
 // View state enums (UI-only)
 export enum View {
   ONBOARDING = 'ONBOARDING',
-  GAME_LIST = 'GAME_LIST', 
+  GAME_LIST = 'GAME_LIST',
   GAME_DETAIL = 'GAME_DETAIL',
   REPLAY_MODE = 'REPLAY_MODE',
   RETRY_MODE = 'RETRY_MODE',

@@ -16,7 +16,7 @@ const mapSpeedToTimeControl = (speed: string): TimeControl => {
     case 'rapid': return 'rapid';
     case 'classical': return 'classical';
     case 'correspondence': return 'daily';
-    default: 
+    default:
       console.warn(`[Lichess Import] Unknown speed: ${speed}`);
       return 'unknown';
   }
@@ -24,8 +24,8 @@ const mapSpeedToTimeControl = (speed: string): TimeControl => {
 
 export const fetchRecentGames = async (usernameInput: string, count: number = 100): Promise<ChessGame[]> => {
   // Normalize input (handle full URL)
-  const username = usernameInput.includes('lichess.org') 
-    ? usernameInput.split('/').pop()?.trim() || usernameInput 
+  const username = usernameInput.includes('lichess.org')
+    ? usernameInput.split('/').pop()?.trim() || usernameInput
     : usernameInput.trim();
 
   // Fetch up to 'count' games (default 100)
@@ -46,8 +46,8 @@ export const fetchRecentGames = async (usernameInput: string, count: number = 10
 
     const text = await response.text();
     if (!text || !text.trim()) {
-        console.warn(`[Lichess Import] No games found for ${username}.`);
-        return [];
+      console.warn(`[Lichess Import] No games found for ${username}.`);
+      return [];
     }
 
     const games = text.trim().split('\n').map((line, idx) => {
@@ -58,7 +58,7 @@ export const fetchRecentGames = async (usernameInput: string, count: number = 10
 
         // Debug logging for first few items
         if (idx < 2) {
-            console.warn(`[Lichess Import] Sample Game ${idx}:`, { id: data.id, speed: data.speed, mappedTC });
+          console.warn(`[Lichess Import] Sample Game ${idx}:`, { id: data.id, speed: data.speed, mappedTC });
         }
 
         return {
@@ -79,11 +79,11 @@ export const fetchRecentGames = async (usernameInput: string, count: number = 10
     }).filter(Boolean) as ChessGame[];
 
     console.warn(`[Lichess Import] Parsed ${games.length} games.`);
-    
+
     // Log distribution
     const distribution = games.reduce((acc, g) => {
-        acc[g.timeControl] = (acc[g.timeControl] || 0) + 1;
-        return acc;
+      acc[g.timeControl] = (acc[g.timeControl] || 0) + 1;
+      return acc;
     }, {} as Record<string, number>);
     console.warn("[Lichess Import] Distribution:", distribution);
 
